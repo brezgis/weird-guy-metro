@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Little Metro</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='2' width='26' height='26' rx='7' fill='%23f4513b'/%3E%3Crect x='7' y='7' width='18' height='10' rx='3' fill='%238fd8f0'/%3E%3Crect x='7' y='21' width='5' height='3' rx='1.5' fill='%23ffc53a'/%3E%3Crect x='20' y='21' width='5' height='3' rx='1.5' fill='%23ffc53a'/%3E%3C/svg%3E">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+@font-face { font-family: Bungee; src: url(fonts/bungee.woff2) format('woff2'); }
+@font-face { font-family: Rubik; src: url(fonts/rubik.woff2) format('woff2'); font-weight: 400 900; }
+@font-face { font-family: Caprasimo; src: url(fonts/caprasimo.woff2) format('woff2'); }
+@font-face { font-family: 'Young Serif'; src: url(fonts/young-serif.woff2) format('woff2'); }
+:root { --navy: #2b3a6a; --tomato: #f4513b; --sun: #ffc53a; --white: #fffaf0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd8f0; color: var(--white); font: 500 17px/1.45 Rubik, sans-serif; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+button { font: 700 16px/1 Rubik, sans-serif; border: 0; border-radius: 12px; padding: 13px 16px; cursor: pointer; color: var(--navy); background: var(--white); }
+button:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; }
+/* the title is a station sign bolted to the bottom of the window */
+#intro { position: fixed; left: 0; right: 0; bottom: 0; background: var(--navy); border-bottom: 18px solid var(--tomato); padding: 26px clamp(20px, 5vw, 64px) 26px; display: flex; align-items: center; gap: 18px clamp(20px, 4vw, 52px); flex-wrap: wrap; transition: transform .7s cubic-bezier(.6, 0, .3, 1), visibility 0s .7s; }
+#logo { font: 400 clamp(64px, 11vw, 132px)/.86 Bungee, sans-serif; margin: 0; letter-spacing: -.01em; }
+#full { margin: 0; max-width: 34em; flex: 1 1 260px; font-size: 18px; }
+#ride { background: var(--sun); font-size: 22px; padding: 20px 28px; border-radius: 16px; }
+#ride:hover { background: #ffd566; }
+.riding #intro { transform: translateY(105%); visibility: hidden; }
+#hud { position: fixed; inset: auto 0 0 0; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; pointer-events: none; opacity: 0; transition: opacity .5s .5s; }
+.riding #hud { opacity: 1; }
+#hud button { pointer-events: auto; }
+#board { background: #120608; border: 4px solid #23232f; border-radius: 8px; padding: 2px 4px; width: min(400px, 100%); box-sizing: border-box; }
+#led { display: block; width: 100%; }
+#board span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* a tiny drawing of the metro map, right beside the next stop */
+#hud #mapb { align-self: stretch; flex: none; width: 96px; min-height: 52px; margin-right: auto; padding: 3px; background: #c4e6a9; border: 4px solid var(--sun); border-radius: 10px; overflow: hidden; } #hud #mapb:hover { background: #d6f0c0; border-color: #ffd566; }
+#mapb svg { display: block; width: 100%; height: 100%; }
+#hud #go { background: var(--sun); }
+#blink { position: fixed; inset: 0; background: var(--navy); opacity: 0; pointer-events: none; transition: opacity .25s; } #blink.on { opacity: 1; }
+/* the same map that hangs in the train, in the same yellow frame */
+#atlas { width: min(1040px, calc(100vw - 24px), calc((100dvh - 120px) * 1.25)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 8px solid var(--sun); border-radius: 16px; background: var(--white); color: var(--navy); overflow: hidden; }
+#atlas::backdrop { background: rgb(43 58 106 / .55); }
+#scroll { overflow-x: auto; } #sheet { position: relative; } #chart { display: block; width: 100%; }
+#sheet button { position: absolute; padding: 0; background: none; transform: translate(-50%, -50%); width: 7%; aspect-ratio: 1; border-radius: 28%; }
+#sheet .name { transform: translate(0, -50%); height: 6.5%; aspect-ratio: auto; border-radius: 10px; z-index: 0; }
+#sheet .open { box-shadow: 0 0 0 0 var(--sun); transition: box-shadow .15s; } #sheet .open:hover, #sheet .open:focus-visible, #sheet .name:hover + .open { box-shadow: 0 0 0 7px var(--sun); outline: none; } #sheet .here { box-shadow: 0 0 0 7px var(--white); }
+#sheet i { position: absolute; width: 2.4%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: var(--white); border: 3px solid var(--navy); pointer-events: none; z-index: 1; } #sheet i.mine { background: var(--sun); width: 3.2%; }
+#foot { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 12px 16px; } #note { margin: 0; font-weight: 600; } #shut { background: var(--navy); color: var(--white); flex: none; }
+#view { outline: none; }
+#bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: min(280px, 90vw); background: var(--white); color: var(--navy); font-weight: 700; line-height: 1.3; padding: 12px 16px; border-radius: 14px; pointer-events: none; text-align: center; }
+[hidden] { display: none !important; }
+@media (max-width: 720px) { #atlas { width: calc(100vw - 16px); } #sheet { width: 620px; } #foot { flex-wrap: wrap; } #board { width: auto; flex: 1 1 0; min-width: 0; } #hud #mapb { width: 84px; margin-right: 0; } #hud::after { content: ""; order: 1; flex-basis: 100%; height: 0; margin-top: -10px; } #hud button:not(#mapb) { order: 2; } #hud button:not(#mapb) { padding: 12px 11px; font-size: 14px; } #intro { padding-top: 20px; } #ride { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { #intro, #hud, #blink { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A small metro train seen from one of its seats. Drag to look around, click a seat to sit in it, click the floor to walk, and click a passenger to say hello." tabindex="0"></canvas>
+<section id="intro"><h1 id="logo"></h1><p id="full"></p><button id="ride">Take a seat</button></section>
+<div id="bubble" hidden></div>
+<div id="blink"></div>
+<dialog id="atlas" aria-label="Metro map"><div id="scroll"><div id="sheet"><canvas id="chart" aria-hidden="true"></canvas></div></div><div id="foot"><p id="note" aria-live="polite"></p><button id="shut">Close the map</button></div></dialog>
+<div id="hud" inert>
+  <div id="board"><canvas id="led" aria-hidden="true"></canvas><span aria-live="polite"></span></div>
+  <button id="mapb" aria-label="Open the metro map" title="Open the metro map"><svg viewBox="40 110 1020 650" aria-hidden="true" fill="none" stroke-linecap="round">
+    <path d="M690 160H372Q330 160 330 202V740" stroke="#1ba098" stroke-width="52"/><path d="M62 526H1038" stroke="#f0a800" stroke-width="34" stroke-dasharray="2 62"/>
+    <rect x="150" y="356" width="800" height="340" rx="170" stroke="#f4513b" stroke-width="52"/>
+    <g fill="#fffaf0" stroke="#2b3a6a" stroke-width="24"><rect x="282" y="308" width="96" height="96" rx="24"/><rect x="282" y="648" width="96" height="96" rx="24"/><circle cx="690" cy="160" r="44"/></g>
+    <circle id="dot" r="42" fill="#ffc53a" stroke="#2b3a6a" stroke-width="24"/></svg></button>
+  <button id="go" hidden>Get off here</button><button id="above">From above</button><button id="horn">Honk</button><button id="mute">Sound off</button>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

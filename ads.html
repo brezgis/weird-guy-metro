@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ads on the TUBA</title><link rel="icon" href="data:,">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>@font-face { font-family: Bungee; src: url(fonts/bungee.woff2); } @font-face { font-family: Rubik; src: url(fonts/rubik.woff2); font-weight: 400 900; } @font-face { font-family: Caprasimo; src: url(fonts/caprasimo.woff2); } @font-face { font-family: 'Young Serif'; src: url(fonts/young-serif.woff2); }
+body { margin: 0; padding: 28px; background: #ff8a3c; color: #2b3a6a; font: 600 17px/1.5 Rubik, sans-serif; } h1 { font: 400 40px/1 Bungee; margin: 0 0 20px; } #s { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 14px; } #p { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-top: 28px; } canvas { width: 100%; display: block; }</style></head>
+<body><h1>Every ad on the TUBA</h1><div id="s"></div><div id="p"></div>
+<script type="module">import * as THREE from 'three'; import { ADS, Studio } from './src/ads.js'; await Promise.all(['400 40px Bungee', '800 40px Rubik', '400 40px Caprasimo', '400 40px "Young Serif"'].map((f) => document.fonts.load(f)));
+const r = new THREE.WebGLRenderer(), st = new Studio(r); for (const a of ADS) { s.append(st.print(a, 1.94, 0.32).image); p.append(st.print(a, 1.5, 2).image); } window.READY = true; window.METRO = { renderer: r };</script></body></html>

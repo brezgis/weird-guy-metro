@@ -74,6 +74,12 @@ function build(c, S) {
   const wrap = (a, b, col, g = 0.006) => { m.add(loft(span(a, b, Math.max(2, Math.round((b - a) / 0.05)), torso, g), 18), col); mark(0); };
   if (c.wear === 'stripes') for (let k = 0; k < 4; k++) wrap(0.07 + k * 0.1, 0.105 + k * 0.1, X);
   if (c.wear === 'shorts') wrap(-0.02, 0.07, X, 0.012);
+  // a white T-shirt with a picture of a shrimp on it, which says SHRIMP
+  if (c.wear === 'shrimp') { wrap(0.03, T - 0.035, C.white, 0.014); for (const b of [2, 4]) bend(b, UP, loft(span(-0.17, 0.005, 4, arm, 0.017), 12), C.white);
+    const ink = (z, y, w, h, col) => { const [rx, rz] = torso(y), k = Math.max(-0.9, Math.min(0.9, z / (rz + 0.014))), a = Math.asin(k); part(0, boxGeo(0.006, h, w, 0.002, 1), col, Math.cos(a) * (rx + 0.0155), y, z, 0, 0, -a); };
+    // the picture, one square at a time: O is shell, o is a stripe, x is an eye, and l is a leg or a feeler
+    ['..l.....l...', '...l...l....', '....OOOO....', '...OOxOOO...', '..oOOOOOOo..', '......lOOOo.', '.......loOOO', '......l.OOoO', '.O....lOOOO.', '.OOoOOoOOo..', 'OO.OOOoOO...', '.O..l.l.....'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') ink((i - 5.5) * 0.0122, 0.385 - j * 0.0122, 0.0126, 0.0126, { O: '#ff7a55', o: '#ffc0a6', x: C.navy, l: '#e2583a' }[ch]); }));
+    const F = { S: ['###', '#..', '###', '..#', '###'], H: ['#.#', '#.#', '###', '#.#', '#.#'], R: ['##.', '#.#', '##.', '#.#', '#.#'], I: ['#', '#', '#', '#', '#'], M: ['#...#', '##.##', '#.#.#', '#...#', '#...#'], P: ['###', '#.#', '###', '#..', '#..'] }; let z = -11.5; for (const ch of 'SHRIMP') { F[ch].forEach((row, j) => [...row].forEach((q, i) => { if (q === '#') ink((z + i + 0.5) * 0.0083, 0.212 - j * 0.0098, 0.0085, 0.0099, C.navy); })); z += F[ch][0].length + 1; } }
   if (c.wear === 'scarf') { wrap(T - 0.08, T - 0.02, X, 0.022); box(0, 0.035, 0.26, 0.075, X, 0.115, T - 0.2, 0.04, 0.018); }
   if (c.wear === 'tie') { box(0, 0.03, 0.05, 0.05, X, 0.082, T - 0.06, 0, 0.015, 0, 0.2); box(0, 0.022, 0.27, 0.06, X, 0.111, T - 0.23, 0, 0.012, 0, 0.1); }
   if (c.wear === 'bag') { box(0, 0.14, 0.3, 0.23, X, -0.15, 0.27, 0, 0.05); for (const s of [-1, 1]) box(0, 0.2, 0.3, 0.028, X, 0.012, 0.3, s * 0.075, 0.012); }
@@ -158,7 +164,7 @@ export class Person {
     // hands are targets in the torso's own space
     const q = { y: L, x: 0, lean: 0, roll: s(k * 0.7) * 0.015, twist: 0, hy: gaze, hp: s(k * 0.5) * 0.015, hr: s(k * 0.33) * 0.02, l: [0.03, -0.05], n: [-0.02, 0], ls: [0.02, 0.02], a: [[0.06, -0.31, -0.19], [0.06, -0.31, 0.19]], calm: 9 };
     // Walking. Each foot is put down and stays where it is while the body passes over it, so nothing slides. How far they really moved sets the pace.
-    const real = mode === 'fly' || mode === 'sit' ? 0 : dt ? Math.abs(dist) / dt : speed, going = first ? (mode === 'walk' ? 1 : 0) : Math.min(1, real / 0.6), feet = [null, null]; this.go = first ? going : (this.go ?? 0) + (going - (this.go ?? 0)) * (1 - Math.exp(-dt * 11));
+    const real = mode === 'fly' || mode === 'swim' || mode === 'sit' ? 0 : dt ? Math.abs(dist) / dt : speed, going = first ? (mode === 'walk' ? 1 : 0) : Math.min(1, real / 0.6), feet = [null, null]; this.go = first ? going : (this.go ?? 0) + (going - (this.go ?? 0)) * (1 - Math.exp(-dt * 11));
     if (first) this.pace = real; else this.pace += (real - this.pace) * (1 - Math.exp(-dt * 6));
     if (this.go > 0.02) { const v = Math.max(0.5, this.pace), run = Math.max(0, Math.min(1, (v - 2.4) / 1.6)), d = Math.min(0.47, 0.2 + v * 0.14) * L / 1.2, duty = 0.6 - run * 0.2; this.phase = (((this.phase + dist * duty / (2 * d)) % 1) + 1) % 1; const f = this.phase * 2 * Math.PI, hip = L - 0.085 - run * 0.05 - Math.cos(f * 2) * (0.022 + run * 0.02);
       [0, 1].forEach((i) => { const g_ = (this.phase + (i ? 0 : 0.5)) % 1, w = -Math.cos(g_ * 2 * Math.PI) * (0.42 + run * 0.35); let x, up = 0, tip = 0; (this.foot ??= [])[i] = g_ > 0.04 && g_ < duty * 0.75; if (g_ < duty) { x = d - 2 * d * g_ / duty; tip = g_ > duty * 0.8 ? -(g_ / duty - 0.8) * 1.4 : 0; } else { const u = (g_ - duty) / (1 - duty), e = u * u * (3 - 2 * u), a = s(u * Math.PI); x = -d + 2 * d * e; up = a * (0.11 + run * 0.16); tip = -0.28 * (1 - u) ** 2 + a * (u - 0.35) * 0.5; }
@@ -171,6 +177,8 @@ export class Person {
     if (mode === 'pole') { q.a[1] = [0.42, 0.62 + s(k * 0.5) * 0.02, 0.1]; q.lean = -0.04; q.roll = sway * 2; q.hr -= sway; }
     // flat out on the air, arms wide, legs trailing. In the torso's space its own front now faces the ground.
     if (mode === 'fly') { const beat = flap * s(k * 5.2), z = 0.7 - Math.abs(beat) * 0.18; q.y = 1.15; q.lean = -1.42; q.roll = 0; q.hy = gaze * 0.8; q.hp = 1.2 + s(k * 0.5) * 0.06; q.l = [-1.5 + s(k * 1.3) * 0.07, -1.42 - s(k * 1.3) * 0.07]; q.n = [-0.12, -0.05]; q.ls = [0.05, 0.05]; q.a = [[-0.04 - beat * 0.42, T - 0.06, -z], [-0.04 - beat * 0.42, T - 0.06, z]]; q.calm = 14; }
+    // front crawl: the arms go round, the legs flutter and the face stays out of the water
+    if (mode === 'swim') { q.y = 1.15; q.lean = -1.5; q.roll = s(k * 2.4) * 0.16; q.hy = 0; q.hp = 1.25; q.hr = 0; q.l = [-1.48 + s(k * 9) * 0.13, -1.48 - s(k * 9) * 0.13]; q.n = [-0.1, -0.1]; q.ls = [0.04, 0.04]; const w = (e) => [s(k * 2.4 + e) * 0.56, T - 0.04 + Math.cos(k * 2.4 + e) * 0.6]; q.a = [[...w(0), -0.2], [...w(Math.PI), 0.2]]; q.calm = 22; }
     const quiet = !busy; act(hold, { q, k, t, sit, busy, walking: mode === 'walk', T, mouth: this.mouth });
     if (hold === 'sleep' && sit) { q.hp = -0.34 + s(k * 0.8) * 0.03; q.hr = 0.2; q.hy = 0; q.shut = 1; }
     if (lookAt !== null && !(hold === 'sleep' && sit)) { q.hy = Math.max(-0.85, Math.min(0.85, lookAt)); q.hp = 0; }
@@ -184,7 +192,7 @@ export class Person {
     if (free && !quiet && habit === 'scratch') { q.a[0] = [0.02, 0.8 + s(t * 9) * 0.03, -0.3]; q.hr = -0.16; q.shut = 0.6; }
     if (mode === 'stand' && habit === 'tap') q.l[1] = 0.12 + Math.max(0, s(t * 7)) * 0.16;
     if (this.wave > 0) { this.wave -= dt; q.a[0] = [0.16, 0.98, -0.4 + s(t * 10) * 0.12]; q.hr = 0.08; q.calm = 12; turn = 5; }
-    if (mode === 'fly') this.go = 0;
+    if (mode === 'fly' || mode === 'swim') this.go = 0;
     const flat = [q.y, q.x, q.lean, q.roll, q.twist, q.hy, q.hp, q.hr, ...q.l, ...q.n, ...q.ls], ease = first ? 1 : 1 - Math.exp(-dt * (mode === 'walk' ? 12 : 7)); const slow = first ? 1 : 1 - Math.exp(-dt * turn); this.p = first ? flat : this.p.map((v, i) => v + (flat[i] - v) * (i > 4 && i < 8 ? slow : ease));
     let [y, x, lean, roll, twist, hy, hp, hr, lL, lR, nL, nR, oL, oR] = this.p; let tL = 0, tR = 0; if (feet[0]) { const w = this.go, m = (a, b) => a + (b - a) * w; y = m(y, feet.hip); lL = m(lL, feet[0][0]); lR = m(lR, feet[1][0]); nL = m(nL, feet[0][1]); nR = m(nR, feet[1][1]); tL = feet[0][2] * w; tR = feet[1][2] * w; }
  const b = this.b, reach = first ? 1 : 1 - Math.exp(-dt * q.calm);
@@ -195,7 +203,7 @@ export class Person {
       const c = d / 2, e = Math.sqrt(Math.max(0, UP * UP - c * c)), P = new THREE.Vector3(-0.45, -0.9, z * 0.32); P.addScaledVector(D, -P.dot(D)).normalize(); const E = S0.clone().addScaledVector(D, c).addScaledVector(P, e), hand = this.grip[i].copy(S0).addScaledVector(D, d).clone();
       along(b[2 + i * 2], S0, E.clone().sub(S0)).premultiply(b[0]); along(b[3 + i * 2], E, hand.sub(E)).premultiply(b[0]);
     }
-    set(b[6], null, x, y, -0.07, oL, 0, lL); set(b[7], b[6], 0, -h, 0, -oL, 0, nL); set(b[8], null, x, y, 0.07, -oR, 0, lR); set(b[9], b[8], 0, -h, 0, oR, 0, nR); const flat_ = mode === 'fly' ? 0 : 1; set(b[14], b[7], 0, -h, 0, 0, 0, flat_ ? tL - lL - nL : -0.9); set(b[15], b[9], 0, -h, 0, 0, 0, flat_ ? tR - lR - nR : -0.9);
+    set(b[6], null, x, y, -0.07, oL, 0, lL); set(b[7], b[6], 0, -h, 0, -oL, 0, nL); set(b[8], null, x, y, 0.07, -oR, 0, lR); set(b[9], b[8], 0, -h, 0, oR, 0, nR); const flat_ = mode === 'fly' || mode === 'swim' ? 0 : 1; set(b[14], b[7], 0, -h, 0, 0, 0, flat_ ? tL - lL - nL : -0.9); set(b[15], b[9], 0, -h, 0, 0, 0, flat_ ? tR - lR - nR : -0.9);
     // blink every few seconds, sometimes twice
     this.next -= dt; if (this.next < 0) this.next = s(k * 7) > 0.6 ? 0.28 : 2 + Math.abs(s(k * 3.1)) * 3.5; const bl = this.next < 0.16 ? Math.sin(this.next / 0.16 * Math.PI) : 0; this.shut += ((q.shut || 0) - this.shut) * (first ? 1 : 1 - Math.exp(-dt * 6));
     b[11].makeScale(1, Math.max(bl, this.shut) < 0.05 ? 0 : Math.max(bl, this.shut), 1).setPosition(0, this.lid, 0).premultiply(b[1]);

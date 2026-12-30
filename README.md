@@ -2,7 +2,7 @@
 
 The Tiny Underground and Bridge Authority runs three very small metro lines, and you can ride them in your browser. You sit inside the train with a lot of tall, lanky people whose heads are animals. You are a shrimp.
 
-The red line loops under the river and over the rooftops through Marmalade Square, Saltshaker Bridge and Upper Kettle. The teal line crosses the big red bridge to Goose Island Airport at one end, and climbs through Button Market to Mitten Mountain at the other. The yellow line runs above the main road, from Lantern Park past Library Lawn and Pickle Bend to Far Pond. You change between lines by the stairs or the lift.
+The red line loops under the river and over the rooftops through Marmalade Square, Pickle Bend, Saltshaker Bridge, Upper Kettle and Button Market. The teal line crosses the big red bridge to Goose Island Airport at one end, and climbs through Button Market to Mitten Mountain at the other. The yellow line runs above the main road, from Lantern Park past Library Lawn and Pickle Bend to Far Pond. It crosses the red line at Button Market and at Pickle Bend. You change between lines by the stairs or the lift.
 
 ![A ride on the red, yellow and teal lines](docs/ride.gif)
 
@@ -10,8 +10,8 @@ The red line loops under the river and over the rooftops through Marmalade Squar
 | --- | --- |
 | ![Marmalade Square station](docs/platform.jpg) | ![A frog with a guitar on the red line](docs/inside.jpg) |
 | ![A bear on a landline on the teal line](docs/landline.jpg) | ![Button Market, where the yellow and teal lines cross](docs/market.jpg) |
-
-![The big red bridge to Goose Island](docs/bridge.jpg)
+| ![The town around Marmalade Square, with the station cut open underneath](docs/town.jpg) | ![Pickle Bend, where the red and yellow lines cross](docs/pickle.jpg) |
+| ![Mitten Mountain and its ski run](docs/mountain.jpg) | ![The big red bridge to Goose Island](docs/bridge.jpg) |
 
 ## Running it
 
@@ -35,7 +35,7 @@ Then open http://localhost:9030/ in a browser.
 
 ## How it is put together
 
-It is plain JavaScript modules and three.js, and almost everything is made of rounded boxes. `src/path.js` decides where the track goes, and every other file asks it. `src/nav.js` knows where people can stand and how they get from one platform to another. `src/people.js` builds the passengers, and `people.html` shows them all in one place.
+It is plain JavaScript modules and three.js, and almost everything is made of rounded boxes. `src/path.js` decides where the track goes, and every other file asks it. `src/nav.js` knows where people can stand and how they get from one platform to another. `src/town.js` lays out the neighbourhoods and their streets. `src/people.js` builds the passengers, and `people.html` shows them all in one place.
 
 The scripts in `tools/` check the game in a real browser. They need `puppeteer-core` and Chrome, and each one says at the top what it does.
 

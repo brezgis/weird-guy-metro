@@ -13,7 +13,7 @@ export class Crowd {
     // two people hold a pole in each middle car, and everyone else gets a seat
     for (const t of trains) t.places = [...t.seats, ...[0, 1, 2].flatMap((car) => [{ car, x: 4.16, z: -0.96, yaw: Math.PI - 0.5, pole: true }, { car, x: -4.16, z: -0.96, yaw: 0.5, pole: true }])];
     trains.forEach((t, ti) => { for (const car of ti < 2 ? [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2] : [1, 1, 1, 1, 0, 0, 2, 2, 2]) { const o = make(), q = this.free(t, car, (s) => !(ti === 0 && s.car === 1 && s.x < 0 && s.z > 0.5)); this.inCar(o, t, q.car); this.take(o, q); } });
-    for (const [st, many] of [9, 9, 5, 5, 5, 4, 4, 5, 4, 5, 5, 4, 5, 5, 4, 5, 5, 5, 4, 4, 4].entries()) for (let k = 0; k < many; k++) { const o = make(); this.onPlat(o, st); const s = this.spot(st); o.slot = s; [o.x, o.z] = s.at; this.settle(o); }
+    for (const [st, many] of [9, 9, 5, 5, 5, 4, 4, 5, 4, 5, 5, 4, 5, 5, 4, 5, 5, 5, 4, 4, 4, 6, 5].entries()) for (let k = 0; k < many; k++) { const o = make(); this.onPlat(o, st); const s = this.spot(st); o.slot = s; [o.x, o.z] = s.at; this.settle(o); }
   }
   used(q) { return this.list.find((o) => o.slot === q); }
   free(t, car, ok = () => true) { const l = t.places.filter((q) => (car === undefined || q.car === car) && ok(q) && q !== this.reserved && !this.used(q) && !this.boxed(q) && !(this.reserved && this.mate(q, false) === this.reserved)); const roomy = l.filter((q) => !t.places.some((n) => n !== q && n.car === q.car && Math.hypot(n.x - q.x, n.z - q.z) < 0.5 && (n === this.reserved || this.used(n)))); return l.length ? r.pick(roomy.length ? roomy : l) : null; }

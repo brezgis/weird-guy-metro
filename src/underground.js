@@ -16,7 +16,7 @@ export function underground(scene, ads, leds) {
   const led = leds[0];
   const g = new THREE.Group(); scene.add(g);
   const m = new Model(), a0 = STATION_A - H2, a1 = STATION_A + H2, wall = ['#6b6296', '#7d74ad', '#7d74ad', '#8b82bd', '#7d74ad', '#7d74ad'];
-  const runs = [[PORTAL_IN, TOTAL], [0, a0], [a1, AQUA[0]], [AQUA[1], PORTAL_OUT]];
+  const runs = [[PORTAL_IN, T.BUTTON_R - H2], [T.BUTTON_R + H2, TOTAL], [0, a0], [a1, AQUA[0]], [AQUA[1], PORTAL_OUT]];
   for (const [p, q] of runs) {
     m.sweep(p, q, 2, TUBE, wall);
     m.sweep(p, q, 2, [[W - 0.02, 1.0], [W - 0.02, 1.3]], C.sun); m.sweep(p, q, 2, [[-W + 0.02, 1.3], [-W + 0.02, 1.0]], C.sun);
@@ -87,10 +87,10 @@ export function underground(scene, ads, leds) {
     g.add(s2.mesh(tiles, false, false)); g.add(k2.mesh(room, false, false)); b2.in(F, 0); b2.box(3.7, 0.86, 0.16, C.white, x, 4.24, back - 0.1, 0.05);
     put(sign(3.5, 0.74, (q, w, h) => { q.fillStyle = C.teal; q.fillRect(0, 0, w, h); text(q, 'Teal line', w / 2, 0.27, 0.36, C.white); text(q, 'Down to Button Market and Mitten Mountain', w / 2, 0.58, 0.17, C.white, { weight: 600, max: w * 0.95 }); }, basic, 200), x, 4.67, back - 0.19, Math.PI); g.add(b2.mesh(room, false, false)); }
 
-  tealHall(g, ads, leds);
+  tealHall(g, ads, leds); buttonHall(g, ads, leds);
 
   // the earth, for the view from above
-  const e = new Model(); e.box(620, 0.5, 420, '#8a5a44', 0, -18.1, 0, 0.1);
+  const e = new Model(); e.box(640, 0.5, 420, '#8a5a44', 0, -18.1, 0, 0.1);
   for (let k = 0; k < 500; k++) { const x = r.range(-290, 290), z = r.range(-150, 150); e.box(r.range(0.6, 2.4), 0.35, r.range(0.6, 2.4), r.pick(['#9c6a50', '#7a4d3b', '#a97a5c', C.grey, C.sun]), x, -17.65, z, 0.12, r() * 3); }
   const bone = (x, z, a) => { const B = mat(x, -17.6, z, a); e.in(B); for (let i = 0; i < 9; i++) e.box(0.5, 0.5, 0.5, C.white, i * 0.8, 0, 0, 0.12); for (let i = 1; i < 6; i++) for (const s of [-1, 1]) e.box(0.25, 0.3, 1.6 - i * 0.18, C.white, i * 0.8, 0, s * 1, 0.1); e.box(2, 0.8, 1.6, C.white, -1.4, 0, 0, 0.25); e.box(0.4, 0.2, 0.4, C.dark, -1.6, 0.68, 0.35, 0.05); e.in(null); };
   bone(-30, 58, 0.4); bone(-236, 30, 1.2); bone(150, 82, 2.6);
@@ -128,4 +128,27 @@ function tealHall(g, ads, leds) {
     if (st === 10) { b.box(3.7, 0.86, 0.16, C.white, 3.4, 4.24, bk - 0.1, 0.05); put(sign(3.5, 0.74, (q, w, h) => { q.fillStyle = C.tomato; q.fillRect(0, 0, w, h); text(q, 'Red line', w / 2, 0.27, 0.36, C.white); text(q, 'Up to Upper Kettle', w / 2, 0.58, 0.19, C.white, { weight: 600 }); }, basic, 200), 3.4, 4.67, bk - 0.19, Math.PI); }
     lift(b, put, basic, st); }
   b.in(null); g.add(b.mesh(room, false, false));
+}
+
+// The red platform at Button Market. It lies right under the yellow one, and the walls are done up with buttons.
+function buttonHall(g, ads, leds) {
+  const s0 = T.BUTTON_R, F = frame(s0), t = new Model(), b = new Model(), back = 7.4, hi = 6.3, PINK = '#ff9db3', put = (q, ...a) => { q.applyMatrix4(mat(...a)); q.applyMatrix4(F); g.add(q); };
+  const wall = (l, y0, y1, c, in_ = 0) => t.sweep(s0 - H2, s0 + H2, 2, l > 0 ? [[l - in_, y0], [l - in_, y1]] : [[l + in_, y1], [l + in_, y0]], c), floor = (l0, y0, l1, y1, c) => b.sweep(s0 - H2, s0 + H2, 2, [[l0, y0], [l1, y1]], c);
+  wall(back, 0, hi, PINK); wall(-2.76, -0.35, hi, PINK); for (const [y0, y1, c] of [[1.0, 1.85, C.white], [4.7, 5.1, C.teal]]) { wall(back, y0, y1, c, 0.02); wall(-2.76, y0, y1, c, 0.02); }
+  floor(-2.76, -0.35, 1.96, -0.35, '#77747a'); floor(1.96, -0.35, 1.96, 1.05, '#9a969c'); floor(1.96, 1.05, back, 1.05, '#ffe3ea'); floor(1.98, 1.06, 2.41, 1.06, C.sun); floor(back, hi, -2.76, hi, '#fff6ee');
+  g.add(t.mesh(tiles, false, false)); b.in(F, 0);
+  for (const e of [-1, 1]) { corners(b, C.lilac, e * H2 + (e > 0 ? 0 : -0.2)); for (const [z0, z1, y0] of [[-2.76, -W + 0.04, -1.2], [W - 0.04, back, -1.2], [-W + 0.04, W - 0.04, TOP - 0.04]]) b.add(new THREE.BoxGeometry(0.2, hi - y0, z1 - z0), C.lilac, mat(e * (H2 + 0.1), (hi + y0) / 2, (z0 + z1) / 2)); }
+  for (let x = -24; x <= 24; x += 4) { b.lamp(1.8, 0.3, 0.6, '#fff4c8', x, hi - 0.62, 4.2, 0.12); b.box(0.06, 0.4, 0.06, C.white, x, hi - 0.35, 4.2, 0.01); }
+  // buttons sewn on to the walls, each with four holes and a cross of thread
+  const button = (x, y, z, R, c, th) => { const f = z > 0 ? -1 : 1; b.add(new THREE.CylinderGeometry(R, R, 0.1, 28), c, mat(x, y, z, 0, Math.PI / 2)); b.add(new THREE.TorusGeometry(R * 0.9, R * 0.12, 8, 28), c, mat(x, y, z + f * 0.05)); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(R * 0.24, R * 0.24, 0.05, C.navy, x + i * R * 0.3, y + j * R * 0.3 - R * 0.12, z + f * 0.05, 0.02); for (const a of [-1, 1]) b.box(R * 0.9, R * 0.1, 0.05, th, x, y - R * 0.05, z + f * 0.09, 0.02, 0, 0, a * Math.PI / 4); };
+  const COL = [C.tomato, C.sun, C.teal, C.lilac, C.blue, C.orange, C.white]; let n = 0; for (let x = -25; x <= 25; x += 3.4) { const k = n++, on = Math.abs(x) < 9.6 && Math.abs(x) > 4.4; if (!on) button(x, 3.2 + (k % 2 ? 0.55 : -0.45), -2.72, 0.42 + (k % 3) * 0.13, COL[k % 7], COL[(k + 3) % 7]); button(x, 5.62, back - 0.06, 0.34, COL[(k + 2) % 7], COL[(k + 5) % 7]); }
+  for (const x of [-9, 13]) { b.box(2.4, 0.16, 0.6, C.teal, x, 1.48, 6.4, 0.06); b.box(2.4, 0.5, 0.14, C.teal, x, 1.72, 6.7, 0.05); for (const e of [-0.9, 0.9]) b.box(0.16, 0.44, 0.5, C.navy, x + e, 1.05, 6.4, 0.04); }
+  // a spool of thread and a pincushion stand where the other stations have their kettle and their pickles
+  b.cyl(0.95, 0.95, 0.25, C.wood, -18.8, 1.05, 6, 24); b.cyl(0.7, 0.7, 1.5, C.tomato, -18.8, 1.3, 6, 24); for (let y = 1.4; y < 2.75; y += 0.17) b.add(new THREE.TorusGeometry(0.71, 0.05, 6, 24), '#d63f2b', mat(-18.8, y, 6, 0, Math.PI / 2)); b.cyl(0.95, 0.95, 0.25, C.wood, -18.8, 2.8, 6, 24);
+  b.box(1.7, 1.05, 1.5, C.lilac, -16.9, 1.05, 6, 0.5); for (const [x, z, c] of [[-17.3, 5.8, C.sun], [-16.8, 6.2, C.white], [-16.5, 5.7, C.teal]]) { b.box(0.05, 0.7, 0.05, C.grey, x, 2, z, 0.01); b.box(0.2, 0.2, 0.2, c, x, 2.65, z, 0.08); }
+  const name = () => sign(4.2, 0.85, (q, w, h) => { q.fillStyle = C.navy; q.fillRect(0, 0, w, h); q.fillStyle = C.tomato; q.fillRect(0, h * 0.84, w, h * 0.16); text(q, STATIONS.e, w / 2, h * 0.44, h * 0.46, C.white, { max: w * 0.92 }); }, basic, 200);
+  for (const x of [-9, 9, 17.5]) { b.box(4.32, 0.97, 0.14, C.white, x, 2.515, back - 0.09, 0.045); put(name(), x, 3, back - 0.172, Math.PI); } for (const x of [-14, 0, 14]) { b.box(4.32, 0.97, 0.14, C.white, x, 1.915, -2.67, 0.045); put(name(), x, 2.4, -2.588, 0); }
+  for (const x of [-13, 0, 13.8]) { b.box(1.66, 2.16, 0.06, C.white, x, 1.87, back - 0.04, 0.03); put(ads.board(1.5, 2, basic), x, 2.95, back - 0.085, Math.PI); } for (const x of [-7, 7]) { b.box(3.96, 1.76, 0.06, C.white, x, 2.12, -2.73, 0.03); put(ads.board(3.8, 1.6, basic), x, 3, -2.685, 0); }
+  for (const x of [-10, 10]) { b.box(0.16, 0.42, 2.06, '#23232f', x, 3.99, 3.7, 0.05); for (const e of [-0.8, 0.8]) b.box(0.05, hi - 4.38, 0.05, C.white, x, 4.38, 3.7 + e, 0.01); for (const e of [-1, 1]) put(leds[21].mesh(1.92), x + e * 0.092, 4.2, 3.7, e * Math.PI / 2); }
+  lift(b, put, basic, 21); b.in(null); g.add(b.mesh(room, false, false));
 }

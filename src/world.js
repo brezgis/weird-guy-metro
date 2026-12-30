@@ -6,6 +6,7 @@ import * as T from './path.js';
 import { NAME, STATIONS } from './name.js';
 import { teal } from './teal.js';
 import { PARKS } from './yellow.js';
+import { pave, hood, house, LOT, neighbourhoods, townsfolk } from './town.js';
 const { frame, point, at, height, mod } = T;
 const COAST = -215;
 export function world(scene, ads, leds) {
@@ -41,6 +42,7 @@ export function world(scene, ads, leds) {
   // the long ones run off past the fog, and the rest join a coast road or the ring road, so nothing stops in a field
   const FAR = 1150, SOUTH = 1400, N0 = -200.6, RING = 300; road(-FAR, 0, 40, 0, -384, 44); road(100, 0, FAR, 0, 96, 384); for (const z of [-140, 140]) { road(-FAR, z, 34, z, -364, 38); road(106, z, FAR, z, 102, 364); } for (const x of [-130, -20]) road(x, N0, x, RING + 4.6, -204, 204); road(130, N0, 130, SOUTH, -204, 204); road(-300, N0, -300, RING + 4.6, -204, 204); road(310, N0, 310, SOUTH, -204, 204);
   road(-304.6, -196, -15.4, -196); road(125.4, -196, 314.6, -196); road(-304.6, RING, -15.4, RING);
+  pave(rd, roads);
   // the road bridges over the river
   for (const [z, w, c, c2] of [[0, 62, C.lilac, '#9a7bd6'], [-140, 75, C.sun, '#e0a020'], [140, 75, C.pink, '#e0708a']]) { rd.box(w, 0.6, 8, c, 70, -0.45, z, 0.1); rd.box(w, 0.06, 6.6, C.road, 70, 0.13, z, 0.02); for (let x = 70 - w / 2 + 3; x < 70 + w / 2 - 2; x += 5) rd.box(2, 0.03, 0.22, C.line, x, 0.19, z, 0.01); for (const e of [-1, 1]) rd.box(w, 0.7, 0.4, C.white, 70, 0.1, z + e * 3.9, 0.1); for (const x of [55, 70, 85]) rd.box(2, 3, 7, c2, x, -3, z, 0.3); }
   add(rd, false);
@@ -68,8 +70,9 @@ export function world(scene, ads, leds) {
 
   // buildings
   const town = new Model(); town.coarse = 0.07; const taken = [], plots = [], clear = (x, z, a, b) => !plots.some((q) => Math.abs(q[0] - x) < q[2] + a && Math.abs(q[1] - z) < q[3] + b);
-  let B = town; const buildOn = (m, ...a) => { B = m; building(...a); B = town; };
-  function building(x, z, ry, w, d, h) {
+  const later = []; let B = town; const buildOn = (m, ...a) => { B = m; building(...a); B = town; };
+  function building(x, z, ry, w, d, h, style) {
+    if (style) { B.in(mat(x, 0, z, ry)); house(B, style, w, d, h, r); B.in(null); taken.push([x, z, Math.hypot(w, d) / 2]); const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)); plots.push([x, z, (c * w + s * d) / 2, (s * w + c * d) / 2]); return; }
     const wall = r.pick([...TOYS, '#ffb7a0', '#9fd4ff', '#ffe08a', '#d8c6ff']), trim = wall === C.white ? C.teal : C.white, pane = r.pick(['#4c6fb8', '#355a9c', '#6fc3e8']); B.in(mat(x, 0, z, ry));
     B.box(w, h, d, wall, 0, 0, 0, 0.32); const kind = r(), roofc = r.pick([C.tomato, C.navy, C.teal, C.orange, C.lilac, C.brown].filter((c) => c !== wall));
     if (kind < 0.45 || h > 11) { B.box(w + 0.5, 0.55, d + 0.5, trim, 0, h - 0.2, 0, 0.16); const n = r(); 
@@ -85,9 +88,10 @@ export function world(scene, ads, leds) {
   }
   const under = (x, z, p) => x > -114 - p && x < -46 + p && z > -108 - p && z < -76 + p || x > -346 - p && x < -261 + p && z > -46 - p && z < 48 + p || PARKS.some((q) => x > q[0] - p && x < q[2] + p && z > q[1] - p && z < q[3] + p);   // the ground below the two Upper Kettle platforms
   const free = (x, z, rad, gap = 7) => !under(x, z, rad * 0.7) && T.distToTrack(x, z) > rad + gap && !inRiver(x, z, rad) && z - rad > COAST + 14 && !roads.some((q) => x + rad * 0.72 > q[0] && x - rad * 0.72 < q[2] && z + rad * 0.72 > q[1] && z - rad * 0.72 < q[3]) && !taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < (q[2] + rad) * 0.78);
+  neighbourhoods({ g, add, mv: (...a) => later.push(a), put: building, free, clear, taken, plots, roads });
   // a row right beside the viaduct, so the train passes rooftops and washing lines
-  for (let x = -182; x < 40; x += 10.5) for (const e of [-1, 1]) { const z = -70 + (e > 0 ? 10.5 : (Math.abs(x + 70) < 32 ? -15.5 : -10.5)); if (r() < 0.12) continue; const w = r.range(7, 9), d = 7; if (free(x, z, 5.2, 0.4) && clear(x, z, w / 2, d / 2)) building(x, z, e > 0 ? 0 : Math.PI, w, d, r.range(4.8, 8.6)); }
-  for (const q of roads.slice()) { const h = q[2] - q[0] < 9; if (!q.town) continue; const [a, b] = q.town, c = h ? (q[0] + q[2]) / 2 : (q[1] + q[3]) / 2; for (const e of [-1, 1]) for (let t = a + 8; t < b - 6;) { const w = r.range(7, 12), d = r.range(7, 10), off = c + e * ((!h && !c ? 16 : 5.3) + d / 2), x = h ? off : t, z = h ? t : off; if (r() < 0.88 && free(x, z, Math.hypot(w, d) / 2) && clear(x, z, (h ? d : w) / 2, (h ? w : d) / 2)) building(x, z, h ? (e > 0 ? -Math.PI / 2 : Math.PI / 2) : (e > 0 ? Math.PI : 0), w, d, r.range(5, 9) + (r() < 0.22 ? r.range(4, 10) : 0)); t += w + r.range(0.6, 4); } }
+  for (let x = -182; x < 40; x += 10.5) for (const e of [-1, 1]) { const z = -70 + (e > 0 ? 10.5 : (Math.abs(x + 70) < 32 ? -15.5 : -10.5)); if (r() < 0.12) continue; const w = r.range(7, 9), d = 7; if (free(x, z, 5.2, 0.4) && clear(x, z, w / 2, d / 2)) building(x, z, e > 0 ? 0 : Math.PI, Math.min(w, 8), d, r.range(4.8, 8.6), r() < 0.5 && 'kettle'); }
+  for (const q of roads.slice()) { const h = q[2] - q[0] < 9; if (!q.town) continue; const [a, b] = q.town, c = h ? (q[0] + q[2]) / 2 : (q[1] + q[3]) / 2; for (const e of [-1, 1]) for (let t = a + 8; t < b - 6;) { const K = hood(h ? c + e : t, h ? t : c + e * 6), Q = LOT[K], w = Q ? r.range(Q[0], Q[1]) : r.range(7, 12), d = Q ? r.range(Q[2], Q[3]) : r.range(7, 10), off = c + e * ((!h && !c ? 16 : K === 'lanes' || K === 'farm' ? 7.8 : 5.4) + d / 2), x = h ? off : t, z = h ? t : off; if (r() < 0.88 && free(x, z, Math.hypot(w, d) / 2) && clear(x, z, (h ? d : w) / 2, (h ? w : d) / 2)) building(x, z, h ? (e > 0 ? -Math.PI / 2 : Math.PI / 2) : (e > 0 ? Math.PI : 0), w, d, Q ? r.range(Q[4], Q[5]) : r.range(5, 9) + (r() < 0.22 ? r.range(4, 10) : 0), Q && K); t += w + (Q ? r.range(Q[6], Q[7]) : r.range(0.6, 4)); } }
   add(town, true, 80);
   // greenery
   const gr = new Model(); gr.coarse = 0.12; const tree = (x, z, s) => { const k = r(), c = r.pick(['#3fae6c', '#58c274', '#2f9d78', '#8fd45f', ...(r() < 0.18 ? [C.pink, C.orange] : [])]); gr.in(mat(x, 0, z, r() * 6).scale(new THREE.Vector3(s, s, s))); gr.box(0.5, 1.8, 0.5, C.brown, 0, 0, 0, 0.1);
@@ -121,7 +125,7 @@ export function world(scene, ads, leds) {
 
   for (const x of [-13.9, -3, 18]) { for (const e of [-0.8, 0.8]) bd.box(0.1, 2.9, 0.1, C.navy, x + e, 1.05, 5.92, 0.03); bd.box(1.68, 2.18, 0.08, C.white, x, 1.76, 5.92, 0.03); const q = ads.board(1.5, 2, (map) => new THREE.MeshLambertMaterial({ map })); q.applyMatrix4(mat(x, 2.85, 5.87, Math.PI)); q.applyMatrix4(FB); g.add(q); } add(bd);
   // things that move: clouds, boats, box cars, ducks
-  const movers = [], mv = (m, cast, fn) => { const q = add(m, cast); movers.push([q, fn]); };
+  const movers = [], mv = (m, cast, fn) => { const q = add(m, cast); movers.push([q, fn]); }; for (const a of later) mv(...a); townsfolk({ g, mv, movers });
   for (let k = 0; k < 16; k++) { const m = new Model(), n = 3 + (r() * 3 | 0); for (let i = 0; i < n; i++) { const s = r.range(9, 16); m.box(s, s * 0.55, s * 0.7, '#ffffff', (i - n / 2) * 9, r.range(-1, 2), r.range(-3, 3), 4); } const x = r.range(-500, 500), z = r.range(-480, 420), y = r.range(75, 125), v = r.range(1, 2.4); mv(m, false, (q, t) => q.position.set(((x + v * t + 500) % 1000 + 1000) % 1000 - 500, y, z)); }
   for (let k = 0; k < 11; k++) { const m = new Model(), c = r.pick(TOYS); m.box(6, 1.3, 2.4, c, 0, -0.3, 0, 0.4); m.box(5, 0.2, 1.9, C.wood, 0, 0.95, 0, 0.06); if (k % 3) { m.box(0.2, 6, 0.2, C.brown, 0.3, 1, 0, 0.03); m.add(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(-3, 0), new THREE.Vector2(0, 4.8)]), { depth: 0.12, bevelEnabled: false }), r.pick([C.white, C.sun, C.pink]), mat(0.1, 2, 0)); } else { m.box(2, 1.4, 1.6, C.white, -0.6, 1, 0, 0.15); m.box(0.6, 1.4, 0.6, C.tomato, -0.8, 2.3, 0, 0.1); }
     const river = k < 4, x = river ? 60 + k * 7 : r.range(-320, 320), z = river ? 0 : k % 2 ? r.range(-430, -375) : r.range(-560, -480), o = r() * 330, v = r.range(1.5, 3); const span = river ? [-215, 200] : [-420, 420]; mv(m, true, (q, t) => { const w = span[1] - span[0], p = span[0] + ((o + v * t) % w); q.position.set(river ? x : p, -1.6 + Math.sin(t * 1.3 + o) * 0.1, river ? p : z); q.rotation.set(0, river ? -Math.PI / 2 : 0, Math.sin(t * 1.1 + o) * 0.04); q.visible = !river || Math.min(Math.abs(p), Math.abs(p - 140), Math.abs(p + 140)) > 8; }); }

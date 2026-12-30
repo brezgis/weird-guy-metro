@@ -145,7 +145,7 @@ export class Person {
     this.p = null; this.wave = 0; this.phase = seed; this.lid = this.mesh.geometry.userData.lid; this.hand = [new THREE.Vector3(), new THREE.Vector3()]; this.grip = [new THREE.Vector3(), new THREE.Vector3()]; this.next = 1 + (seed % 4); this.shut = 0; this.pose('stand', 0, 0, 1);
   }
   // everything eases towards its target, which keeps the limbs floppy
-  pose(mode, t, dt, snap = 0, { speed = 1.5, seatH = 0.6, lookAt = null, sway = 0, act: habit = null, side = 1, turn = 2.4, flap = 0, dist = speed * dt, ground = null } = {}) {
+  pose(mode, t, dt, snap = 0, { speed = 1.5, seatH = 0.6, lookAt = null, sway = 0, act: habit = null, side = 1, turn = 2.4, flap = 0, board = false, dist = speed * dt, ground = null } = {}) {
     const L = this.c.leg, h = L / 2, k = t + this.seed, s = Math.sin, hold = this.c.prop, sit = mode === 'sit', busy = mode === 'sit' || mode === 'stand', gaze = s(k * 0.19) * 0.24, focus = hold === 'knitting' || hold === 'typewriter' || hold === 'paper' || hold === 'book' || hold === 'fishbowl', first = snap || !this.p;
     // hands are targets in the torso's own space
     const q = { y: L, x: 0, lean: 0, roll: s(k * 0.7) * 0.015, twist: 0, hy: gaze, hp: s(k * 0.5) * 0.015, hr: s(k * 0.33) * 0.02, l: [0.03, -0.05], n: [-0.02, 0], ls: [0.02, 0.02], a: [[0.06, -0.31, -0.19], [0.06, -0.31, 0.19]], calm: 9 };
@@ -158,6 +158,8 @@ export class Person {
         q.a[i] = [s(w) * 0.72 + 0.04 + run * 0.1, 0.44 - Math.cos(w) * (0.73 - run * 0.2), (i ? 1 : -1) * 0.19]; });
       feet.hip = hip; if (mode === 'walk') { q.lean = -0.05 - run * 0.1; q.roll = s(f) * 0.025; q.twist = -Math.cos(f) * 0.1; q.hr = -s(f) * 0.015; q.hy *= 0.3; q.hp = 0.03 + run * 0.07; q.calm = 18; } }
     if (sit) { q.y = seatH + 0.085; q.x = -0.08; const up = Math.max(0, h - q.y) * 1.6; q.l = [Math.PI / 2 + up, Math.PI / 2 + up]; q.n = [-Math.PI / 2 - up + 0.12, -Math.PI / 2 - up - 0.06]; q.ls = [0.09, 0.09]; q.lean = 0.06; q.roll = sway; q.a = [[0.36, 0.13, -0.11], [0.36, 0.13, 0.11]]; }
+    // riding a snowboard: knees bent, arms out
+    if (board) { const g_ = s(k * 1.7) * 0.06; q.y = L * 0.88 - 0.01; q.l = [0.5, 0.5]; q.n = [-1, -1]; q.ls = [0.16, 0.16]; q.lean = -0.22; q.roll = g_; q.a = [[0.06, 0.34 + g_, -0.62], [0.06, 0.34 - g_, 0.62]]; }
     if (mode === 'pole') { q.a[1] = [0.42, 0.62 + s(k * 0.5) * 0.02, 0.1]; q.lean = -0.04; q.roll = sway * 2; q.hr -= sway; }
     // flat out on the air, arms wide, legs trailing. In the torso's space its own front now faces the ground.
     if (mode === 'fly') { const beat = flap * s(k * 5.2), z = 0.7 - Math.abs(beat) * 0.18; q.y = 1.15; q.lean = -1.42; q.roll = 0; q.hy = gaze * 0.8; q.hp = 1.2 + s(k * 0.5) * 0.06; q.l = [-1.5 + s(k * 1.3) * 0.07, -1.42 - s(k * 1.3) * 0.07]; q.n = [-0.12, -0.05]; q.ls = [0.05, 0.05]; q.a = [[-0.04 - beat * 0.42, T - 0.06, -z], [-0.04 - beat * 0.42, T - 0.06, z]]; q.calm = 14; }

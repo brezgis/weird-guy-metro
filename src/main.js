@@ -12,11 +12,14 @@ import { Hoardings, ADS } from './ads.js';
 import { Led, ScreenLed } from './led.js';
 import { MW, MH, STOPS, mapCanvas, spot } from './map.js';
 import { NAME, FULL, STATIONS } from './name.js';
+import { ground } from './south.js';
 import { STATION_A, STATION_B, STOP_S, BELOW, TOTAL2, AQUA, len, mod, ahead, apart, bend, isTeal, at, daylight, height, smooth } from './path.js';
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search), num = (k, d) => Q.has(k) ? +Q.get(k) : d;
 document.title = `${NAME}, the ${FULL}`; $('logo').textContent = NAME; $('full').textContent = `The ${FULL} runs two very small metro lines. The red one goes under the river and over the rooftops, and the teal one runs from a snowy mountain to an airport in the sea. You can get off whenever the doors are open.`;
 await Promise.all([document.fonts.load('400 40px Bungee'), document.fonts.load('800 40px Rubik'), document.fonts.load('700 40px Rubik'), document.fonts.load('400 40px Caprasimo'), document.fonts.load('400 40px "Young Serif"')]);
 
+// let the page draw and answer clicks between the big jobs
+const breathe = () => new Promise((r) => setTimeout(r));
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), mirrorScene = new THREE.Scene(); scene.background = new THREE.Color(C.sky); scene.fog = new THREE.Fog('#b9e8f5', 140, 720); mirrorScene.background = new THREE.Color('#000');
@@ -24,7 +27,7 @@ const cam = new THREE.PerspectiveCamera(68, 1, 0.09, 1600);
 scene.add(new THREE.HemisphereLight('#f1f5fb', '#e6dccb', 2.15));
 const sun = new THREE.DirectionalLight('#fff0cf', 1.75), SUN = new THREE.Vector3(0.62, 0.8, 0.5).normalize(); sun.castShadow = true; sun.shadow.radius = 2.2; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.06; sun.shadow.bias = -0.0004; sun.shadow.camera.near = 1; sun.shadow.camera.far = 420; scene.add(sun, sun.target);
 const refl = { tex: { value: null }, res: { value: new THREE.Vector2() } }, rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); refl.tex.value = rt.texture;
-const arrivals = Array.from({ length: 12 }, () => new Led()), ads = new Hoardings(renderer), trains = ['red', 'red', 'teal', 'teal', 'teal', 'teal'].map((l) => new Train(scene, mirrorScene, refl, l)), under = underground(scene, ads, arrivals), town = world(scene, ads, arrivals), sound = new Sound();
+const arrivals = Array.from({ length: 12 }, () => new Led()), ads = new Hoardings(renderer); await breathe(); const trains = ['red', 'red', 'teal', 'teal', 'teal', 'teal'].map((l) => new Train(scene, mirrorScene, refl, l)); await breathe(); const under = underground(scene, ads, arrivals); await breathe(); const town = world(scene, ads, arrivals), sound = new Sound(); await breathe();
 const soilM = new Model(), soil = (() => { const n = 5, cs = ['#7a4d3b', '#8a5a44', '#9a6950', '#7f523f', '#93624a']; for (let k = 0; k < n; k++) { const q = new THREE.CylinderGeometry(1, 1, 1 / n, 72, 1, true); soilM.add(q, cs[k], new THREE.Matrix4().makeTranslation(0, (k + 0.5) / n - 1, 0)); } const m = soilM.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }), false, false); m.matrixAutoUpdate = false; m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
 
 // ── the timetable ──
@@ -34,7 +37,7 @@ const stops = [['a', 1], ['b', 0], ['b', 3], ['c', 4], ['d', 5], ['c', 6], ['b',
 const nextAt = (s) => stops.reduce((b, q, i) => isTeal(q.s) === isTeal(s) && (b < 0 || ahead(s, q.s) < ahead(s, stops[b].s)) ? i : b, -1);
 trains.forEach((t, i) => Object.assign(t, i ? { s: 640, v: 11, next: 1, state: 'run', clock: 0 } : { s: STATION_A, next: 0, state: 'dwell', clock: 0 }));
 trains.forEach((t, i) => { if (i > 1) { t.s = mod(STOP_S[2] + (i - 2) * FLEET); Object.assign(t, i === 2 ? { next: 2, state: 'dwell', clock: 6, held: 0, v: 0 } : { next: nextAt(t.s), state: 'run', clock: 0, v: 9 }); } });
-trains.forEach((t) => ads.hangTrain(t, true));
+trains.forEach((t, i) => ads.hangTrain(t, i === 0)); await breathe();
 const crowd = new Crowd(scene, mirrorScene, trains);
 const mine = (t) => me.where !== 'plat' && me.train === t, here = (t) => me.where === 'plat' && me.st === t.next;
 function drive(t, dt) {
@@ -77,7 +80,10 @@ function getOff(to) { const t = me.train; if (!(t.state === 'dwell' && t.open > 
 function getOn(q) { const t = docked(me.st); if (!t) return; if (!q) { const car = [0, 1, 2].reduce((a, c) => Math.abs(off(c) - me.x) < Math.abs(off(a) - me.x) ? c : a); return go(pathIn([me.x, me.z], car, null, me.st), null, t); } crowd.reserved = q; go(pathIn([me.x, me.z], q.car, aisleOf(q), me.st), () => sit(q), t); }
 function toSeat(q) { q = crowd.scoot(q); if (me.where === 'plat') return getOn(q); if (q.car !== me.car) return; if (me.where === 'seat' && Math.hypot(q.x - me.x, q.z - me.z) < 2.6) return sit(q); stand(); crowd.reserved = q; const a = aisleOf(q); go([{ x: me.x, z: 0 }, { x: a[0], z: 0 }], () => sit(q)); }
 $('go').onclick = () => { if (above) setAbove(false); me.where === 'plat' ? getOn() : getOff(); };
-function setAbove(v) { above = v; $('above').textContent = v ? (me.where === 'plat' ? 'Back to the platform' : 'Back to the train') : 'From above'; hover = null; }
+// tips the camera up when there is a mountain in the way
+let lift_ = 0; function clearPitch(v) { let p = orbit.pitch; if (v.z > 330) for (; p < 1.42; p += 0.04) { let ok = true; for (let k = 1; k <= 12 && ok; k++) { const d = orbit.dist * k / 12, h = Math.cos(p) * d; if (v.y + Math.sin(p) * d < ground.y(v.x + Math.sin(orbit.yaw) * h, v.z + Math.cos(orbit.yaw) * h) + 3) ok = false; } if (ok) break; } const want = p - orbit.pitch; lift_ = Q.has('still') || cutNow ? want : lift_ + (want - lift_) * 0.12; cutNow = false; return Math.min(1.42, orbit.pitch + lift_); }
+let cutNow = true;
+function setAbove(v) { cutNow = true;  above = v; $('above').textContent = v ? (me.where === 'plat' ? 'Back to the platform' : 'Back to the train') : 'From above'; hover = null; }
 $('above').onclick = () => setAbove(!above);
 const ride = () => { document.body.classList.add('riding'); $('intro').inert = true; $('hud').inert = false; sound.start(); $('view').focus(); sound.say('welcome'); }; $('ride').onclick = ride;
 { const b = $('horn'), off_ = () => sound.horn(false); b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); sound.horn(); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur', 'keyup']) b.addEventListener(k, off_); b.addEventListener('keydown', (e) => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) sound.horn(); }); } const mute = () => { const m = !sound.muted; sound.mute(m); $('mute').textContent = m ? 'Sound on' : 'Sound off'; }; $('mute').onclick = mute;
@@ -178,8 +184,8 @@ function frame(dt) {
   // a damped spring carries your head, so you ease into and out of every move
   goal(aim); if (dt) { const w = me.where === 'seat' ? 5.5 : 15; for (let i = 0; i < 2; i++) { V.copy(aim).sub(eye).multiplyScalar(w * w).addScaledVector(ev, -2 * w); ev.addScaledVector(V, dt / 2); eye.addScaledVector(ev, dt / 2); } } else { eye.copy(aim); ev.set(0, 0, 0); }
   if (above) {
-    if (inside) V.setFromMatrixPosition(train.cars[1].g.matrix); else V.setFromMatrixPosition(m); V.y += 1.5; const c = Math.cos(orbit.pitch), depth = -height(s) + 2;
-    W.set(Math.sin(orbit.yaw) * c, Math.sin(orbit.pitch), Math.cos(orbit.yaw) * c); const dist = orbit.dist * Math.max(1, 1.1 / cam.aspect); cam.position.copy(V).addScaledVector(W, dist); cam.position.y = Math.max(cam.position.y, 14); cam.lookAt(V); cam.fov = 38; cam.near = 4;
+    if (inside) V.setFromMatrixPosition(train.cars[1].g.matrix); else V.setFromMatrixPosition(m); V.y += 1.5; const depth = -height(s) + 2, tip = clearPitch(V);
+    const c = Math.cos(tip); W.set(Math.sin(orbit.yaw) * c, Math.sin(tip), Math.cos(orbit.yaw) * c); const dist = orbit.dist * Math.max(1, 1.1 / cam.aspect); cam.position.copy(V).addScaledVector(W, dist); cam.position.y = Math.max(cam.position.y, 14, ground.y(cam.position.x, cam.position.z) + 9); cam.lookAt(V); cam.fov = 38; cam.near = 4;
     const want = depth > 1.5 ? 27 : 0; cut += (want - cut) * Math.min(1, dt * 3 || 1); const offs = Math.max(0, depth) / Math.tan(orbit.pitch); shared.uCut.value.set(V.x + Math.sin(orbit.yaw) * offs, 0, V.z + Math.cos(orbit.yaw) * offs, cut);
     // the hole leans towards the camera, so its walls do too
     const deep = 17.7, lean = 1 / Math.tan(orbit.pitch), sx = Math.sin(orbit.yaw) * lean * deep, sz = Math.cos(orbit.yaw) * lean * deep, u = shared.uCut.value; soil.visible = cut > 0.5; soil.matrix.set(cut, sx, 0, u.x, 0, deep, 0, 0, 0, sz, cut, u.z, 0, 0, 0, 1); soil.matrixWorldNeedsUpdate = true;
@@ -213,4 +219,7 @@ if (Q.get('view') === 'above') setAbove(true); if (Q.has('yaw')) yaw = tyaw = nu
 if (Q.has('oy')) orbit.yaw = num('oy'); if (Q.has('od')) orbit.dist = num('od'); if (Q.has('op')) orbit.pitch = num('op');
 if (Q.has('ride')) { document.body.classList.add('riding'); $('intro').inert = true; $('hud').inert = false; }
 window.METRO = { self, len, eyeAt: () => { W.set(0, 0, -1).applyQuaternion(cam.quaternion); return [...cam.position.toArray(), ...W.toArray()]; }, look: (a) => { yaw = tyaw = a; }, stops, scene, ads, ADS, town, trains, renderer, frame, me, crowd, sound, target, act, teleport, openMap, toSeat, getOff, getOn };
-if (Q.has('still')) { goal(eye); frame(0); goal(eye); frame(0); window.READY = true; } else { let last = performance.now(); renderer.setAnimationLoop((t) => { const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; frame(dt); window.READY = true; }); }
+// the graphics card prepares everything in the background, and then the curtain goes up
+await Promise.all([renderer.compileAsync(scene, cam), renderer.compileAsync(mirrorScene, cam, scene)]).catch(() => {});
+const open_ = () => { const c = $('curtain'); c.classList.add('up'); setTimeout(() => c.remove(), 700); if (window.EARLY) ride(); $('ride').textContent = 'Take a seat'; };
+if (Q.has('still')) { ads.flush(); $('curtain').remove(); goal(eye); frame(0); goal(eye); frame(0); window.READY = true; } else { let last = performance.now(); renderer.setAnimationLoop((t) => { const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; frame(dt); if (!window.READY) { window.READY = true; open_(); } }); }

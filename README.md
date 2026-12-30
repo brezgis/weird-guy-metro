@@ -1,8 +1,17 @@
 # TUBA, the weird guy metro
 
-The Tiny Underground and Bridge Authority runs two very small metro lines, and you can ride them in your browser. You sit inside the train with a lot of tall, lanky people whose heads are animals. You are a shrimp.
+The Tiny Underground and Bridge Authority runs three very small metro lines, and you can ride them in your browser. You sit inside the train with a lot of tall, lanky people whose heads are animals. You are a shrimp.
 
-The red line loops under the river and over the rooftops between Marmalade Square and Upper Kettle. The teal line crosses the big red bridge to Goose Island Airport at one end, and climbs through Button Market to Mitten Mountain at the other.
+The red line loops under the river and over the rooftops through Marmalade Square, Saltshaker Bridge and Upper Kettle. The teal line crosses the big red bridge to Goose Island Airport at one end, and climbs through Button Market to Mitten Mountain at the other. The yellow line runs above the main road, from Lantern Park past Library Lawn and Pickle Bend to Far Pond. You change between lines by the stairs or the lift.
+
+![A ride on the red, yellow and teal lines](docs/ride.gif)
+
+| | |
+| --- | --- |
+| ![Marmalade Square station](docs/platform.jpg) | ![A frog with a guitar on the red line](docs/inside.jpg) |
+| ![A bear on a landline on the teal line](docs/landline.jpg) | ![Button Market, where the yellow and teal lines cross](docs/market.jpg) |
+
+![The big red bridge to Goose Island](docs/bridge.jpg)
 
 ## Running it
 
@@ -20,7 +29,7 @@ Then open http://localhost:9030/ in a browser.
 - Double click to run, or hold Shift.
 - W, A, S and D walk, and the left and right arrows turn your head. You can also drag to look around.
 - The stairs and the purple lifts lead to the other platforms.
-- The map button takes you to any station that is open.
+- The map button takes you to any station.
 - Hold H to honk for as long as you like.
 - V shows the train from above, E gets on or off, and M turns the sound off.
 

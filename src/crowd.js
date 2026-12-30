@@ -9,11 +9,11 @@ const r = rng(41), turn = (a, b, k) => { let d = (b - a) % (2 * Math.PI); if (d 
 export class Crowd {
   constructor(scene, mirrorScene, trains) {
     this.trains = trains; this.plats = STOP_S.map((s) => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(frame(s)); scene.add(g); return g; });
-    this.list = []; this.mirrorScene = mirrorScene; let n = 0, deck = []; const make = () => { if (n % CAST.length === 0) deck = CAST.slice().sort(() => r() - 0.5); const c = deck[n % CAST.length], p = new Person(stranger(c, r), { seed: n * 3.7 }); n++; mirrorScene.add(p.mirror); const o = { p, x: 0, z: 0, yaw: 0, path: [], swap: null, head: 0, rest: r() }; this.list.push(o); return o; };
+    this.list = []; this.mirrorScene = mirrorScene; let n = 0, deck = []; const make = () => { if (n % CAST.length === 0) deck = CAST.slice().sort(() => r() - 0.5); const c = deck[n % CAST.length], p = new Person(stranger(c, r), { seed: n * 3.7, lazy: true }); n++; mirrorScene.add(p.mirror); const o = { p, x: 0, z: 0, yaw: 0, path: [], swap: null, head: 0, rest: r() }; this.list.push(o); return o; };
     // two people hold a pole in each middle car, and everyone else gets a seat
     for (const t of trains) t.places = [...t.seats, ...[0, 1, 2].flatMap((car) => [{ car, x: 4.16, z: -0.96, yaw: Math.PI - 0.5, pole: true }, { car, x: -4.16, z: -0.96, yaw: 0.5, pole: true }])];
     trains.forEach((t, ti) => { for (const car of ti < 2 ? [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2] : [1, 1, 1, 1, 0, 0, 2, 2, 2]) { const o = make(), q = this.free(t, car, (s) => !(ti === 0 && s.car === 1 && s.x < 0 && s.z > 0.5)); this.inCar(o, t, q.car); this.take(o, q); } });
-    for (const [st, many] of [9, 9, 5, 5, 5, 4, 4, 5, 4, 5, 5, 4].entries()) for (let k = 0; k < many; k++) { const o = make(); this.onPlat(o, st); const s = this.spot(st); o.slot = s; [o.x, o.z] = s.at; this.settle(o); }
+    for (const [st, many] of [9, 9, 5, 5, 5, 4, 4, 5, 4, 5, 5, 4, 5, 5, 4, 5, 5, 5, 4, 4, 4].entries()) for (let k = 0; k < many; k++) { const o = make(); this.onPlat(o, st); const s = this.spot(st); o.slot = s; [o.x, o.z] = s.at; this.settle(o); }
   }
   used(q) { return this.list.find((o) => o.slot === q); }
   free(t, car, ok = () => true) { const l = t.places.filter((q) => (car === undefined || q.car === car) && ok(q) && q !== this.reserved && !this.used(q) && !this.boxed(q) && !(this.reserved && this.mate(q, false) === this.reserved)); const roomy = l.filter((q) => !t.places.some((n) => n !== q && n.car === q.car && Math.hypot(n.x - q.x, n.z - q.z) < 0.5 && (n === this.reserved || this.used(n)))); return l.length ? r.pick(roomy.length ? roomy : l) : null; }
@@ -28,6 +28,8 @@ export class Crowd {
   onPlat(o, st) { o.train = null; o.st = st; this.plats[st].add(o.p.mesh); }
   take(o, q) { o.slot = q; o.x = q.x; o.z = q.z; o.yaw = o.head = q.yaw; o.mode = q.pole ? 'pole' : 'sit'; }
   settle(o) { o.mode = o.slot.bench ? 'sit' : 'stand'; o.head = o.slot.bench ? -Math.PI / 2 : -Math.PI / 2 + r.range(-0.7, 0.7); }
+  // people you cannot see yet get their shapes a little at a time
+  dress() { const o = this.bare === null ? null : this.list.find((q) => !q.p.ready); if (!o) { this.bare = null; return; } if (o.p.shapes.far) o.p.near; else o.p.far; }
   // the doors have just opened
   dock(t, st) {
     const plats = this.list.filter((o) => o.st === st && !o.path.length); let out = 0;
@@ -44,7 +46,7 @@ export class Crowd {
   habit(o, dt) { o.due = (o.due ?? r() * 8) - dt; if (o.due > 0) return; if (o.act) { o.act = null; o.due = r.range(2, 8); return; } if (o.mode === 'stand' && r() < 0.14) return this.stroll(o); o.act = r.pick(o.mode === 'stand' ? ['peer', 'peer', 'around', 'around', 'watch', 'stretch', 'scratch', 'tap', 'up'] : ['around', 'around', 'up', 'scratch']); o.due = r.range(2.5, 5); }
   hit(ray) { let best = null, bd = 0.34; const a = new THREE.Vector3(), b = new THREE.Vector3(); for (const o of this.list) { o.p.mesh.updateWorldMatrix(true, false); const top = o.mode === 'sit' ? 1.75 : 2.3; a.set(0, 0.5, 0).applyMatrix4(o.p.mesh.matrixWorld); b.set(0, top, 0).applyMatrix4(o.p.mesh.matrixWorld); const d = Math.sqrt(ray.distanceSqToSegment(a, b, V)), far = V.distanceTo(ray.origin); if (d < Math.min(bd, far * 0.3) && far > 0.45 && far < 14 && (!best || far < best.far)) best = { o, far }; } return best; }
   update(dt, t, eye, mirror, me) {
-    this.dodge = [0, 0]; this.me = me;
+    this.dodge = [0, 0]; this.me = me; if (dt && (this.beat = (this.beat || 0) + 1) % 4 === 0) this.dress();
     for (const o of this.list) {
       if (o.path.length) { if (o.wait > 0) o.wait -= dt; else { const more = follow(o, dt, o.pace ??= 1.3 + o.rest * 0.5, () => o.gate && o.gate.open > 0.7); if (o.stuck) { o.stuck = false; this.strand(o); } else if (!more) { o.gate = null; o.done(); } } }
       if (!o.path.length && dt) this.habit(o, dt); const moving = o.path.length && !(o.wait > 0), seated = o.mode === 'sit', m = o.p.mesh; 
@@ -66,12 +68,12 @@ export class Crowd {
       // legs, and which way they face, follow how they really moved
       const mx = o.vx - wasX, mz = o.vz - wasZ, gone = seated || home || !dt ? 0 : Math.hypot(mx, mz), fast = dt ? gone / dt : 0; o.yaw = turn(o.yaw, moving && fast > 0.5 ? Math.atan2(mz, mx) : o.head, 1 - Math.exp(-dt * (moving ? 7 : 4))); const step = o.train || !PLAT[o.st].stairs || o.vz < PLAT[o.st].stairs.z0 - 0.7 ? null : (d) => tread(o.st, o.vx + Math.cos(o.yaw) * d, o.vz + Math.sin(o.yaw) * d) - rise(o.st, o.vx, o.vz);
       m.position.set(o.vx, lift + shift + (o.train ? 0 : rise(o.st, o.vx, o.vz)), o.vz); m.rotation.y = -o.yaw; m.updateMatrix();
-      m.getWorldPosition(V); const near = V.distanceTo(eye); m.castShadow = near < 22; m.visible = near < 150; const shape = near < 6.5 ? o.p.near : near > 7.5 ? o.p.far : m.geometry; if (m.geometry !== shape) m.geometry = shape; const car = o.train && o.train.cars[o.car]; o.p.u.uDay.value = car ? car.u.uDay.value.y + (car.u.uDay.value.x - car.u.uDay.value.y) * (o.x / 15.8 + 0.5) : BELOW.includes(o.st) ? 0 : 1; o.p.u.uAqua.value = car ? car.u.uAqua.value : 0;
+      m.getWorldPosition(V); const near = V.distanceTo(eye); m.castShadow = near < 22; m.visible = near < 150; const shape = !m.visible ? m.geometry : near < 6.5 ? o.p.near : near > 7.5 || !o.p.p ? o.p.far : m.geometry; if (m.geometry !== shape) m.geometry = shape; const car = o.train && o.train.cars[o.car]; o.p.u.uDay.value = car ? car.u.uDay.value.y + (car.u.uDay.value.x - car.u.uDay.value.y) * (o.x / 15.8 + 0.5) : BELOW.includes(o.st) ? 0 : 1; o.p.u.uAqua.value = car ? car.u.uAqua.value : 0;
       // now and then somebody notices you
       if (o.p.c.id === 'shrimp' && near < 5 && !moving && !(o.met > t)) { o.met = t + 45; o.p.wave = 2.6; }   // you are a shrimp too, and they noticed
       let look = null; if (!moving && near < 5 && ((Math.sin(t * 0.23 + o.rest * 40) > 0.78 && !BUSY.has(o.p.c.prop)) || o.p.wave > 0)) { W.copy(eye); m.worldToLocal(W); const a = Math.atan2(W.z, W.x); if (Math.abs(a) < 2) look = a; }
-      if (near < 75 || !dt) o.p.pose(moving ? 'walk' : o.mode === 'walk' ? 'stand' : o.mode, t, dt, !dt, { dist: gone, ground: step, lookAt: look, act: moving ? null : o.act, side: Math.sin(o.head) < 0 ? -1 : 1, sway: o.train ? o.train.swing * 0.12 : 0 });
-      const mi = o.p.mirror; mi.visible = !!mirror && o.train === mirror.train && o.car === mirror.car; if (mi.visible) { mi.matrix.multiplyMatrices(mirror.matrix, m.matrix); mi.matrixWorldNeedsUpdate = true; }
+      if (near < 75 || (m.visible && !o.p.p)) o.p.pose(moving ? 'walk' : o.mode === 'walk' ? 'stand' : o.mode, t, dt, !dt, { dist: gone, ground: step, lookAt: look, act: moving ? null : o.act, side: Math.sin(o.head) < 0 ? -1 : 1, sway: o.train ? o.train.swing * 0.12 : 0 });
+      const mi = o.p.mirror; mi.visible = !!mirror && o.train === mirror.train && o.car === mirror.car; if (mi.visible) { mi.geometry = o.p.near; mi.matrix.multiplyMatrices(mirror.matrix, m.matrix); mi.matrixWorldNeedsUpdate = true; }
     }
   }
 }

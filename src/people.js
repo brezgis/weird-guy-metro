@@ -136,13 +136,21 @@ const ease3 = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * 
 // where a cup has to stop: the front of the face at the height of the mouth
 const MOUTH = { goose: 0.35, bird: 0.39, giraffe: 0.36, toucan: 0.2, turtle: 0.24, snail: 0.2, owl: 0.17, shark: 0.19, capybara: 0.11, fish: 0.15, octopus: 0.2, shrimp: 0.31, moose: 0.06, crocodile: 0.09, elephant: 0.02 };
 function mouthOf(id, g) { const y = (MOUTH[id] ?? 0.08) * 1.18, P = g.attributes.position, B = g.attributes.bone; let x = 0.1; for (let i = 0; i < P.count; i++) if (B.getX(i) === 1 && Math.abs(P.getZ(i)) < 0.12 && P.getY(i) > y - 0.09 && P.getY(i) < y + 0.07) x = Math.max(x, P.getX(i)); return [x, y]; }
+const NOBODY = new THREE.BufferGeometry(); NOBODY.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
 export class Person {
-  constructor(c, { tint, seed = Math.random() * 100 } = {}) {
-    this.c = { ...c, body: tint || c.body }; this.seed = seed; const key = [c.id, this.c.body, c.head, c.leg, c.wear, c.trim, c.prop, c.shoe].join(); if (!geos.has(key)) { const g = build(this.c, 1.18); detail.low = true; g.userData.far = build(this.c, 1.18); detail.low = false; geos.set(key, g); } this.near = geos.get(key); this.far = this.near.userData.far; this.mouth = this.near.userData.mouth ??= mouthOf(c.id, this.near);
+  // Two shapes for everybody: a fine one for close by and a plain one for farther away. Each is made the first time it is needed.
+  // With lazy set, nothing at all is made until somebody could see them.
+  get near() { return this.shapes.near ??= build(this.c, 1.18); }
+  get far() { if (!this.shapes.far) { detail.low = true; this.shapes.far = build(this.c, 1.18); detail.low = false; } return this.shapes.far; }
+  get lid() { return this.near.userData.lid; }
+  get mouth() { return this.shapes.mouth ??= mouthOf(this.c.id, this.near); }
+  get ready() { return !!(this.shapes.near && this.shapes.far); }
+  constructor(c, { tint, seed = Math.random() * 100, lazy = false } = {}) {
+    this.c = { ...c, body: tint || c.body }; this.seed = seed; const key = [c.id, this.c.body, c.head, c.leg, c.wear, c.trim, c.prop, c.shoe].join(); if (!geos.has(key)) geos.set(key, {}); this.shapes = geos.get(key);
     this.b = Array.from({ length: NB }, () => new THREE.Matrix4()); this.u = { uB: { value: this.b }, uDay: { value: 1 }, uAqua: { value: 0 } };
-    this.mesh = new THREE.Mesh(geos.get(key), material(this.u)); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.customDepthMaterial = depth(this.u); this.mesh.userData.person = this;
+    this.mesh = new THREE.Mesh(lazy ? NOBODY : this.near, material(this.u)); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.customDepthMaterial = depth(this.u); this.mesh.userData.person = this;
     this.mirror = new THREE.Mesh(this.mesh.geometry, mirrorPerson(this.u)); this.mirror.matrixAutoUpdate = false; this.mirror.frustumCulled = false; this.mirror.visible = false;
-    this.p = null; this.wave = 0; this.phase = seed; this.lid = this.mesh.geometry.userData.lid; this.hand = [new THREE.Vector3(), new THREE.Vector3()]; this.grip = [new THREE.Vector3(), new THREE.Vector3()]; this.next = 1 + (seed % 4); this.shut = 0; this.pose('stand', 0, 0, 1);
+    this.p = null; this.wave = 0; this.phase = seed; this.hand = [new THREE.Vector3(), new THREE.Vector3()]; this.grip = [new THREE.Vector3(), new THREE.Vector3()]; this.next = 1 + (seed % 4); this.shut = 0; if (!lazy) this.pose('stand', 0, 0, 1);
   }
   // everything eases towards its target, which keeps the limbs floppy
   pose(mode, t, dt, snap = 0, { speed = 1.5, seatH = 0.6, lookAt = null, sway = 0, act: habit = null, side = 1, turn = 2.4, flap = 0, board = false, dist = speed * dt, ground = null } = {}) {
@@ -150,7 +158,7 @@ export class Person {
     // hands are targets in the torso's own space
     const q = { y: L, x: 0, lean: 0, roll: s(k * 0.7) * 0.015, twist: 0, hy: gaze, hp: s(k * 0.5) * 0.015, hr: s(k * 0.33) * 0.02, l: [0.03, -0.05], n: [-0.02, 0], ls: [0.02, 0.02], a: [[0.06, -0.31, -0.19], [0.06, -0.31, 0.19]], calm: 9 };
     // Walking. Each foot is put down and stays where it is while the body passes over it, so nothing slides. How far they really moved sets the pace.
-    const real = dt ? Math.abs(dist) / dt : speed, going = first ? (mode === 'walk' ? 1 : 0) : Math.min(1, real / 0.6), feet = [null, null]; this.go = first ? going : (this.go ?? 0) + (going - (this.go ?? 0)) * (1 - Math.exp(-dt * 11));
+    const real = mode === 'fly' || mode === 'sit' ? 0 : dt ? Math.abs(dist) / dt : speed, going = first ? (mode === 'walk' ? 1 : 0) : Math.min(1, real / 0.6), feet = [null, null]; this.go = first ? going : (this.go ?? 0) + (going - (this.go ?? 0)) * (1 - Math.exp(-dt * 11));
     if (first) this.pace = real; else this.pace += (real - this.pace) * (1 - Math.exp(-dt * 6));
     if (this.go > 0.02) { const v = Math.max(0.5, this.pace), run = Math.max(0, Math.min(1, (v - 2.4) / 1.6)), d = Math.min(0.47, 0.2 + v * 0.14) * L / 1.2, duty = 0.6 - run * 0.2; this.phase = (((this.phase + dist * duty / (2 * d)) % 1) + 1) % 1; const f = this.phase * 2 * Math.PI, hip = L - 0.085 - run * 0.05 - Math.cos(f * 2) * (0.022 + run * 0.02);
       [0, 1].forEach((i) => { const g_ = (this.phase + (i ? 0 : 0.5)) % 1, w = -Math.cos(g_ * 2 * Math.PI) * (0.42 + run * 0.35); let x, up = 0, tip = 0; (this.foot ??= [])[i] = g_ > 0.04 && g_ < duty * 0.75; if (g_ < duty) { x = d - 2 * d * g_ / duty; tip = g_ > duty * 0.8 ? -(g_ / duty - 0.8) * 1.4 : 0; } else { const u = (g_ - duty) / (1 - duty), e = u * u * (3 - 2 * u), a = s(u * Math.PI); x = -d + 2 * d * e; up = a * (0.11 + run * 0.16); tip = -0.28 * (1 - u) ** 2 + a * (u - 0.35) * 0.5; }
@@ -176,6 +184,7 @@ export class Person {
     if (free && !quiet && habit === 'scratch') { q.a[0] = [0.02, 0.8 + s(t * 9) * 0.03, -0.3]; q.hr = -0.16; q.shut = 0.6; }
     if (mode === 'stand' && habit === 'tap') q.l[1] = 0.12 + Math.max(0, s(t * 7)) * 0.16;
     if (this.wave > 0) { this.wave -= dt; q.a[0] = [0.16, 0.98, -0.4 + s(t * 10) * 0.12]; q.hr = 0.08; q.calm = 12; turn = 5; }
+    if (mode === 'fly') this.go = 0;
     const flat = [q.y, q.x, q.lean, q.roll, q.twist, q.hy, q.hp, q.hr, ...q.l, ...q.n, ...q.ls], ease = first ? 1 : 1 - Math.exp(-dt * (mode === 'walk' ? 12 : 7)); const slow = first ? 1 : 1 - Math.exp(-dt * turn); this.p = first ? flat : this.p.map((v, i) => v + (flat[i] - v) * (i > 4 && i < 8 ? slow : ease));
     let [y, x, lean, roll, twist, hy, hp, hr, lL, lR, nL, nR, oL, oR] = this.p; let tL = 0, tR = 0; if (feet[0]) { const w = this.go, m = (a, b) => a + (b - a) * w; y = m(y, feet.hip); lL = m(lL, feet[0][0]); lR = m(lR, feet[1][0]); nL = m(nL, feet[0][1]); nR = m(nR, feet[1][1]); tL = feet[0][2] * w; tR = feet[1][2] * w; }
  const b = this.b, reach = first ? 1 : 1 - Math.exp(-dt * q.calm);

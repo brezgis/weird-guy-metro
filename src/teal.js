@@ -7,6 +7,7 @@ import { PLAT } from './nav.js';
 import { CAST, Person, stranger } from './people.js';
 import { lift } from './lift.js';
 import { south } from './south.js';
+import { yellow } from './yellow.js';
 import { island } from './island.js';
 const { frame, at, height, TEAL, TOTAL2, OUT, BACK, deck } = T;
 const X0 = -9.5, NAVY = C.navy, RED = C.tomato, RED2 = '#d83f2b', PALE = '#8fdcd3', DEEP = '#128a80';
@@ -65,7 +66,7 @@ export function teal({ g, add, mv, r, ads, leds, roads, movers, buildOn }) {
   function station(st, s, name, o) {
     const F = frame(s), m = new Model().in(F), y = height(s), hang = (q, ...a) => { q.applyMatrix4(mat(...a)); q.applyMatrix4(F); g.add(q); }, gap = PLAT[st].stairs, open = (x, w = 0) => gap && x > gap.x0 - 0.35 - w && x < gap.x1 + 0.35 + w;
     m.box(54, 0.35, 5.34, o.floor, 0, 0.7, 4.63, 0.08); m.box(54, 0.03, 0.45, C.sun, 0, 1.045, 2.21, 0.01); for (let x = -26; x < 27; x += o.tile) m.box(0.05, 0.012, 4.75, o.seam, x, 1.045, 4.84, 0.002);
-    const w3 = v3(); for (let x = -22; x <= 22; x += 11) if (w3.set(x, 0, 5.5).applyMatrix4(F), !roads.some((k) => w3.x > k[0] - 1 && w3.x < k[2] + 1 && w3.z > k[1] - 1 && w3.z < k[3] + 1)) m.box(1.4, y + o.deep + 0.5, 1.4, o.leg, x, -y - o.deep, 5.5, 0.2);
+    const w3 = v3(); for (let x = -22; x <= 22; x += 11) if (w3.set(x, 0, 5.5).applyMatrix4(F), !roads.some((k) => w3.x > k[0] - 1 && w3.x < k[2] + 1 && w3.z > k[1] - 1 && w3.z < k[3] + 1) && !o.clear?.(w3.x, w3.z)) m.box(1.4, y + o.deep + 0.5, 1.4, o.leg, x, -y - o.deep, 5.5, 0.2);
     for (let x = -26.6; x < 27; x += 2.3) if (!open(x)) m.box(0.16, 1.1, 0.16, C.white, x, 1.05, 7.15, 0.04); for (const [a, b] of gap ? [[-27, gap.x0 - 0.3], [gap.x1 + 0.3, 27]] : [[-27, 27]]) for (const [Y, w] of [[2.1, 0.16], [1.55, 0.09]]) m.box(b - a, w, w + 0.04, o.rail, (a + b) / 2, Y, 7.15, 0.04);
     // the ends are fenced too, right up to the yellow line
     for (const e of [-26.85, 26.85]) { for (const [Y, w] of [[2.1, 0.16], [1.55, 0.09]]) m.box(w + 0.04, w, 4.75, o.rail, e, Y, 4.82, 0.04); for (const z of [2.55, 4.1, 5.6]) m.box(0.16, 1.1, 0.16, C.white, e, 1.05, z, 0.04); }
@@ -73,7 +74,7 @@ export function teal({ g, add, mv, r, ads, leds, roads, movers, buildOn }) {
     for (const x of [gap ? -22 : -20 - 2.4, 16, 20]) { m.box(0.18, 3, 0.18, NAVY, x, 1.05, 6.6, 0.04); m.box(0.6, 0.6, 0.6, '#fff2b8', x, 3.9, 6.6, 0.15); }
     for (const [x, c] of [[-9, o.seats[0]], [3, o.seats[1]]]) { m.box(2.4, 0.16, 0.6, c, x, 1.48, 6.4, 0.06); m.box(2.4, 0.5, 0.14, c, x, 1.72, 6.7, 0.05); for (const k of [-0.9, 0.9]) m.box(0.16, 0.44, 0.5, NAVY, x + k, 1.05, 6.4, 0.04); }
     for (const x of [9, 13]) { m.box(1.2, 0.7, 0.8, o.pot, x, 1.05, 6.4, 0.1); for (const k of [-0.35, 0, 0.35]) m.box(0.4, 0.8, 0.4, '#4fbf7a', x + k, 1.65, 6.4, 0.14); }
-    const nm = () => sign(4.2, 0.85, (q, w, h) => { q.fillStyle = NAVY; q.fillRect(0, 0, w, h); q.fillStyle = C.teal; q.fillRect(0, h * 0.84, w, h * 0.16); text(q, name, w / 2, h * 0.44, h * 0.5, C.white, { max: w * 0.92 }); }, night, 200);
+    const nm = () => sign(4.2, 0.85, (q, w, h) => { q.fillStyle = NAVY; q.fillRect(0, 0, w, h); q.fillStyle = o.line || C.teal; q.fillRect(0, h * 0.84, w, h * 0.16); text(q, name, w / 2, h * 0.44, h * 0.5, C.white, { max: w * 0.92 }); }, night, 200);
     for (const x of [-6, 6, 14]) { const z = x > 12 ? 7.08 : 5.7; m.box(4.32, 0.97, 0.16, C.white, x, 2.615, z, 0.045); hang(nm(), x, 3.1, z - 0.092, Math.PI); hang(nm(), x, 3.1, z + 0.092); if (x > 12) for (const k of [-1.7, 1.7]) m.box(0.12, 1.6, 0.12, NAVY, x + k, 1.05, z, 0.03); }
     for (const x of [-9, 9]) { m.box(0.16, 0.42, 2.06, '#23232f', x, 3.64, 3.8, 0.05); for (const k of [-0.8, 0.8]) m.box(0.05, 0.3, 0.05, C.white, x, 4.02, 3.8 + k, 0.01); for (const k of [-1, 1]) hang(leds[st].mesh(1.92), x + k * 0.092, 3.85, 3.8, k * Math.PI / 2); }
     for (const x of [-3, 18]) { for (const k of [-0.8, 0.8]) m.box(0.1, 2.9, 0.1, NAVY, x + k, 1.05, 7.02, 0.03); m.box(1.68, 2.18, 0.08, C.white, x, 1.76, 7.02, 0.03); const q = ads.board(1.5, 2, night); hang(q, x, 2.85, 6.97, Math.PI); }
@@ -91,6 +92,7 @@ export function teal({ g, add, mv, r, ads, leds, roads, movers, buildOn }) {
     const s = sign(3.4, 0.8, (q, w, h) => { q.fillStyle = C.sun; q.fillRect(0, 0, w, h); text(q, 'Gates 1 to 3', w / 2, h / 2 + 0.02, 0.32, NAVY, { max: w * 0.9 }); }, night, 180); m.box(3.52, 0.92, 0.1, NAVY, 24, 2.64, 7.06, 0.03); hang(s, 24, 3.1, 7.0, Math.PI); for (const k of [-1.4, 1.4]) m.box(0.12, 1.6, 0.12, NAVY, 24 + k, 1.05, 7.06, 0.03); } });
 
   south({ g, add, mv, r, station, plain, roads, movers, buildOn });
+  yellow({ g, add, mv, r, station, plain, roads, movers });
 
   // ── the stairs between the red platform and the teal one ── built in the teal platform's frame, going down
   function stairs(m, hang) {

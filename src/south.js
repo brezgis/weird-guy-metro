@@ -9,7 +9,7 @@ const { at } = T, who = (id) => CAST.find((c) => c.id === id);
 // somebody who lives out in the scenery. fn moves them and returns how to pose.
 // how high the snow is, for anything that must stay out of the mountain
 export const ground = { y: () => 0 };
-export function local(g, movers, c, seed, fn, reach = 150) { const p = new Person(c, { seed }), q = p.mesh; g.add(q); let last = 0; movers.push([q, (m, t) => { const dt = Math.min(0.05, Math.max(0, t - last)); last = t; const o = fn(m, t, dt), d = m.position.distanceTo(shared.uEye.value); m.visible = d < reach; if (!m.visible) return; m.geometry = d < 14 ? p.near : p.far; p.u.uDay.value = 1; p.pose(o.mode, t, dt, 0, o); }]); return p; }
+export function local(g, movers, c, seed, fn, reach = 150) { const p = new Person(c, { seed, lazy: true }), q = p.mesh; g.add(q); let last = 0; movers.push([q, (m, t) => { const dt = Math.min(0.05, Math.max(0, t - last)); last = t; const o = fn(m, t, dt), d = m.position.distanceTo(shared.uEye.value); m.visible = d < reach; if (!m.visible) return; m.geometry = d < 14 ? p.near : p.far; p.u.uDay.value = 1; p.pose(o.mode, t, dt, 0, o); }]); return p; }
 export function south({ g, add, mv, r, station, plain, roads, movers }) {
   station(6, T.KETTLE_S, STATIONS.b, { ...plain, leg: C.sun, deep: 0.3, roof: C.sun, seats: [C.teal, C.pink] });
 

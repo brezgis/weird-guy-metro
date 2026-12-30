@@ -4,7 +4,7 @@ import subprocess, sys, pathlib, tempfile
 import soundfile as sf
 from kokoro_onnx import Kokoro
 src, out = map(pathlib.Path, sys.argv[1:3])
-S = {'a': 'Marmalade Square', 'b': 'Upper Kettle', 'c': 'Gull Landing', 'd': 'Goose Island Airport', 'e': 'Button Market', 'f': 'Mitten Mountain'}
+S = {'a': 'Marmalade Square', 'b': 'Upper Kettle', 'c': 'Gull Landing', 'd': 'Goose Island Airport', 'e': 'Button Market', 'f': 'Mitten Mountain', 'g': 'Saltshaker Bridge', 'h': 'Lantern Park', 'i': 'Library Lawn', 'j': 'Pickle Bend', 'k': 'Far Pond'}
 # The train and the stations have different announcers.
 CAR, HALL = ('af_heart', 'en-us'), ('bm_george', 'en-gb')
 L = {'welcome': ('Welcome to the Tuba. This stop is Marmalade Square.', CAR)}
@@ -16,8 +16,14 @@ L['here-b'] = 'We are now arriving at Upper Kettle. Change here for Gull Landing
 L['here-b'] = 'We are now arriving at Upper Kettle. Change here for the teal line.', CAR
 L['here-a'] = 'We are now arriving at Marmalade Square. Change here for the teal line.', CAR
 L['here-a2'] = 'We are now arriving at Marmalade Square. Change here for the red line.', CAR
-L['here-e'] = 'We are now arriving at Button Market. Please check that you still have all of yours.', CAR
 L['here-f'] = 'We are now arriving at Mitten Mountain. It is cold outside, so please find both of your mittens.', CAR
+L['here-e'] = 'We are now arriving at Button Market. Change here for the yellow line. Please check that you still have all of your buttons.', CAR
+L['here-e2'] = 'We are now arriving at Button Market. Change here for the teal line. Please check that you still have all of your buttons.', CAR
+L['here-g'] = 'We are now arriving at Saltshaker Bridge. If you need to sneeze, please do it over the river.', CAR
+L['here-h'] = 'We are now arriving at Lantern Park. This is the end of the yellow line. Please follow the lights.', CAR
+L['here-i'] = 'We are now arriving at Library Lawn. Please finish your sentence before you stand up.', CAR
+L['here-j'] = 'We are now arriving at Pickle Bend. Please hold on, because the pickles are.', CAR
+L['here-k'] = 'We are now arriving at Far Pond. This is the end of the yellow line. The frogs are expecting you.', CAR
 L['here-b2'] = 'We are now arriving at Upper Kettle. Change here for the red line.', CAR
 L['here-d'] = 'We are now arriving at Goose Island Airport. Please do not feed the pilots.', CAR
 k = Kokoro(str(src / 'kokoro-v1.0.onnx'), str(src / 'voices-v1.0.bin'))

@@ -5,6 +5,7 @@ import { outdoor } from './materials.js';
 import * as T from './path.js';
 import { NAME, STATIONS } from './name.js';
 import { teal } from './teal.js';
+import { PARKS } from './yellow.js';
 const { frame, point, at, height, mod } = T;
 const COAST = -215;
 export function world(scene, ads, leds) {
@@ -61,7 +62,7 @@ export function world(scene, ads, leds) {
   for (const [s, e] of [[T.PORTAL_OUT, 1], [T.PORTAL_IN, -1]]) { v.in(frame(s)); v.add(panelGeo(-4.4, -0.35, 4.4, 7.7, 0.5, [[-2.5, -0.34, 2.5, 5.0, 0.9]], 0.5), C.tomato, mat(e > 0 ? -0.25 : -0.25, 0, 0, Math.PI / 2)); v.box(1, 0.5, 9.4, C.white, 0, 7.5, 0, 0.15); v.in(null);
     const q = sign(4, 1.1, (c, w, h) => text(c, NAME, w / 2, h / 2 + 0.03, 1, C.white, { font: 'Bungee', weight: 400 }), (map) => new THREE.MeshLambertMaterial({ map, transparent: true }), 120); q.applyMatrix4(mat(e > 0 ? 0.28 : -0.28, 6.3, 0, e * Math.PI / 2)); q.applyMatrix4(frame(s)); g.add(q); }
   // salt and pepper towers hold up the bridge
-  for (const x of [45, 95]) for (const e of [-1, 1]) { v.in(frame(T.L + T.ARC + (T.L / 2 - x))); const salt = (x > 70) === (e > 0), c = salt ? C.white : C.dark, z = e * 7.6; v.box(4, 14, 4, C.grey, 0, -11, z, 0.4); if (e > 0) v.box(1.6, 1, 12, C.grey, 0, -2.7, 0, 0.2); v.box(3.4, 5.4, 3.4, c, 0, 3, z, 0.7); v.box(3.8, 0.7, 3.8, C.sun, 0, 2.8, z, 0.2); v.box(3.5, 1.8, 3.5, C.grey, 0, 8, z, 0.8); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) v.box(0.35, 0.1, 0.35, C.dark, i * 0.7, 9.78, z + j * 0.7, 0.04); v.in(null);
+  for (const x of [39, 101]) for (const e of [-1, 1]) { v.in(frame(T.L + T.ARC + (T.L / 2 - x))); const salt = (x > 70) === (e > 0), c = salt ? C.white : C.dark, z = e * 7.6; v.box(4, 14, 4, C.grey, 0, -11, z, 0.4); if (e > 0) v.box(1.6, 1, 12, C.grey, 0, -2.7, 0, 0.2); v.box(3.4, 5.4, 3.4, c, 0, 3, z, 0.7); v.box(3.8, 0.7, 3.8, C.sun, 0, 2.8, z, 0.2); v.box(3.5, 1.8, 3.5, C.grey, 0, 8, z, 0.8); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) v.box(0.35, 0.1, 0.35, C.dark, i * 0.7, 9.78, z + j * 0.7, 0.04); v.in(null);
     const q = sign(1.6, 1.8, (k, w, h) => text(k, salt ? 'S' : 'P', w / 2, h / 2, 1.7, salt ? C.navy : C.white, { font: 'Bungee', weight: 400 }), (map) => new THREE.MeshLambertMaterial({ map, transparent: true }), 80); q.applyMatrix4(mat(0, 5.6, z - e * 1.72, e > 0 ? Math.PI : 0)); q.applyMatrix4(frame(T.L + T.ARC + (T.L / 2 - x))); g.add(q); }
   add(v, true, 80);
 
@@ -82,11 +83,11 @@ export function world(scene, ads, leds) {
     const shop = r() < 0.6; B.box(1.2, 2.1, 0.14, roofc, shop ? -w * 0.28 : 0, 0.1, d / 2 + 0.03, 0.05); if (shop) { B.box(w * 0.5, 1.5, 0.12, '#bfeaf7', w * 0.14, 0.6, d / 2 + 0.03, 0.05); const n = 6; for (let i = 0; i < n; i++) B.box(w * 0.9 / n, 0.14, 1.3, i % 2 ? C.white : roofc, (i - 2.5) * w * 0.9 / n, 2.55, d / 2 + 0.55, 0.03, 0, 0.35); }
     B.in(null); taken.push([x, z, Math.hypot(w, d) / 2]); { const q = Math.abs(Math.sin(ry)) > 0.5; plots.push([x, z, (q ? d : w) / 2 + 0.5, (q ? w : d) / 2 + 0.5]); }
   }
-  const under = (x, z, p) => x > -114 - p && x < -46 + p && z > -108 - p && z < -76 + p || x > -346 - p && x < -261 + p && z > -46 - p && z < 48 + p;   // the ground below the two Upper Kettle platforms
+  const under = (x, z, p) => x > -114 - p && x < -46 + p && z > -108 - p && z < -76 + p || x > -346 - p && x < -261 + p && z > -46 - p && z < 48 + p || PARKS.some((q) => x > q[0] - p && x < q[2] + p && z > q[1] - p && z < q[3] + p);   // the ground below the two Upper Kettle platforms
   const free = (x, z, rad, gap = 7) => !under(x, z, rad * 0.7) && T.distToTrack(x, z) > rad + gap && !inRiver(x, z, rad) && z - rad > COAST + 14 && !roads.some((q) => x + rad * 0.72 > q[0] && x - rad * 0.72 < q[2] && z + rad * 0.72 > q[1] && z - rad * 0.72 < q[3]) && !taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < (q[2] + rad) * 0.78);
   // a row right beside the viaduct, so the train passes rooftops and washing lines
   for (let x = -182; x < 40; x += 10.5) for (const e of [-1, 1]) { const z = -70 + (e > 0 ? 10.5 : (Math.abs(x + 70) < 32 ? -15.5 : -10.5)); if (r() < 0.12) continue; const w = r.range(7, 9), d = 7; if (free(x, z, 5.2, 0.4) && clear(x, z, w / 2, d / 2)) building(x, z, e > 0 ? 0 : Math.PI, w, d, r.range(4.8, 8.6)); }
-  for (const q of roads.slice()) { const h = q[2] - q[0] < 9; if (!q.town) continue; const [a, b] = q.town, c = h ? (q[0] + q[2]) / 2 : (q[1] + q[3]) / 2; for (const e of [-1, 1]) for (let t = a + 8; t < b - 6;) { const w = r.range(7, 12), d = r.range(7, 10), off = c + e * (5.3 + d / 2), x = h ? off : t, z = h ? t : off; if (r() < 0.88 && free(x, z, Math.hypot(w, d) / 2) && clear(x, z, (h ? d : w) / 2, (h ? w : d) / 2)) building(x, z, h ? (e > 0 ? -Math.PI / 2 : Math.PI / 2) : (e > 0 ? Math.PI : 0), w, d, r.range(5, 9) + (r() < 0.22 ? r.range(4, 10) : 0)); t += w + r.range(0.6, 4); } }
+  for (const q of roads.slice()) { const h = q[2] - q[0] < 9; if (!q.town) continue; const [a, b] = q.town, c = h ? (q[0] + q[2]) / 2 : (q[1] + q[3]) / 2; for (const e of [-1, 1]) for (let t = a + 8; t < b - 6;) { const w = r.range(7, 12), d = r.range(7, 10), off = c + e * ((!h && !c ? 16 : 5.3) + d / 2), x = h ? off : t, z = h ? t : off; if (r() < 0.88 && free(x, z, Math.hypot(w, d) / 2) && clear(x, z, (h ? d : w) / 2, (h ? w : d) / 2)) building(x, z, h ? (e > 0 ? -Math.PI / 2 : Math.PI / 2) : (e > 0 ? Math.PI : 0), w, d, r.range(5, 9) + (r() < 0.22 ? r.range(4, 10) : 0)); t += w + r.range(0.6, 4); } }
   add(town, true, 80);
   // greenery
   const gr = new Model(); gr.coarse = 0.12; const tree = (x, z, s) => { const k = r(), c = r.pick(['#3fae6c', '#58c274', '#2f9d78', '#8fd45f', ...(r() < 0.18 ? [C.pink, C.orange] : [])]); gr.in(mat(x, 0, z, r() * 6).scale(new THREE.Vector3(s, s, s))); gr.box(0.5, 1.8, 0.5, C.brown, 0, 0, 0, 0.1);
@@ -97,6 +98,9 @@ export function world(scene, ads, leds) {
   // more country on the far side of the mountain
   for (let k = 0; k < 60; k++) { const a = r.range(-0.5, Math.PI + 0.5), d = r.range(330, 640), h = r.range(26, 80), w = r.range(70, 140), x = -60 + Math.cos(a) * d, z = 526 + Math.sin(a) * d; if (z < 420 || inRiver(x, z, w * 0.5) || T.distToTrack(x, z) < w || roads.some((q) => x > q[0] - w * 0.55 && x < q[2] + w * 0.55 && z > q[1] - w * 0.55 && z < q[3] + w * 0.55)) continue; gr.box(w, h, w * 0.8, r.pick(['#7ccf86', '#66bf8e', '#93d978', '#57b09a']), x, -h * 0.35, z, 30, r()); }
   for (let k = 0; k < 420; k++) { const x = r.range(-420, 420), z = r.range(330, 860), s = r.range(0.9, 1.8); if (Math.hypot(x + 60, z - 526) < 172 || Math.hypot(x + 212, z - 508) < 140 || !free(x, z, 1.8 * s, 2.8)) continue; tree(x, z, s); }
+  // and past the two ends of the yellow line
+  for (const e of [-1, 1]) { for (let k = 0; k < 460; k++) { const x = e * r.range(425, 780), z = r.range(-205, 330), s = r.range(0.9, 1.7); if (Math.hypot(x + 212, z - 508) < 230 || !free(x, z, 1.8 * s, 2.8)) continue; tree(x, z, s); taken.push([x, z, 1.4 * s]); }
+    for (let k = 0; k < 26; k++) { const x = e * r.range(740, 980), z = r.range(-150, 420), h = r.range(26, 70), w = r.range(70, 130); if (Math.abs(z) < w * 0.5 + 10 || roads.some((q) => x > q[0] - w * 0.55 && x < q[2] + w * 0.55 && z > q[1] - w * 0.55 && z < q[3] + w * 0.55)) continue; gr.box(w, h, w * 0.8, r.pick(['#7ccf86', '#66bf8e', '#93d978', '#57b09a']), x, -h * 0.35, z, 30, r()); } }
   add(gr, true, 80);
   // Upper Kettle
   const FB = frame(T.STATION_B).multiply(new THREE.Matrix4().makeTranslation(0, 0, 1.1)), st = new Model().in(FB), HL = T.STATION_LEN / 2 + 1;

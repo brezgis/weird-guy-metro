@@ -2,24 +2,24 @@
 // Give a stop an `st` and it is open. Leave it off and the stop is drawn as something still being built.
 import { NAME, STATIONS } from './name.js';
 import { C } from './kit.js';
-import { STATION_A, STATION_B, STOP_S, TOTAL, mod, ahead, isTeal } from './path.js';
+import { STATION_A, STATION_B, STOP_S, TOTAL, mod, ahead, isTeal, isYel } from './path.js';
 export const MW = 1100, MH = 880;
 const Y = 166, x0 = 150, x1 = 950, y0 = 190 + Y, y1 = 530 + Y, R = 170;
 export const STOPS = [
-  { name: STATIONS.b, st: 1, x: 330, y: y0, change: true, lx: 368, ly: y0 - 34 },
+  { name: STATIONS.b, st: 1, size: 32, x: 330, y: y0, change: true, lx: 372, ly: y0 - 38 },
   { name: STATIONS.a, st: 0, x: 330, y: y1, change: true, lx: 368, ly: y1 + 42 },
-  { name: 'Saltshaker Bridge', x: 745, y: y0, lx: 745, ly: y0 + 42, al: 'center' },
-  { name: 'Pickle Bend', x: x1, y: 360 + Y, change: true, lx: 916, ly: 326 + Y, al: 'right' },
+  { name: STATIONS.g, st: 12, size: 29, x: 598, y: y0, lx: 598, ly: y0 + 47, al: 'center' },
+  { name: STATIONS.j, st: 16, size: 29, x: 810, y: 360 + Y, lx: 800, ly: 407 + Y, al: 'center' },
   { name: STATIONS.d, st: 4, x: 690, y: 160, lx: 728, ly: 161, size: 31 },
   { name: STATIONS.c, st: 3, x: 330, y: 80 + Y, lx: 368, ly: 80 + Y, size: 32 },
-  { name: STATIONS.e, st: 7, size: 32, x: 330, y: 360 + Y, change: true, lx: 368, ly: 322 + Y },
+  { name: STATIONS.e, st: 7, size: 32, x: 330, y: 360 + Y, change: true, lx: 372, ly: 320 + Y },
   { name: STATIONS.f, st: 9, size: 32, x: 330, y: 664 + Y, lx: 368, ly: 664 + Y },
-  { name: 'Lantern Park', x: 62, y: 360 + Y, lx: 28, ly: 296 + Y, split: true },
-  { name: 'Library Lawn', x: 700, y: 360 + Y, lx: 700, ly: 396 + Y, al: 'center' },
-  { name: 'Far Pond', x: 1038, y: 360 + Y, lx: 1072, ly: 296 + Y, al: 'right', split: true }];
-const pale = (c) => { const n = parseInt(c.slice(1), 16), m = [0xc4, 0xe6, 0xa9]; return `rgb(${[16, 8, 0].map((s, i) => Math.round(((n >> s) & 255) * 0.5 + m[i] * 0.5)).join()})`; };
+  { name: STATIONS.h, st: 13, size: 29, x: 62, y: 360 + Y, lx: 24, ly: 288 + Y, split: true },
+  { name: STATIONS.i, st: 15, size: 29, x: 470, y: 360 + Y, lx: 470, ly: 407 + Y, al: 'center' },
+  { name: STATIONS.k, st: 17, size: 29, x: 1038, y: 360 + Y, lx: 1076, ly: 288 + Y, al: 'right', split: true }];
 // where a train at s belongs on the red loop. The two halves are stretched separately, so it always meets the stops.
 export function spot(s) {
+  if (isYel(s)) { const X = [62, 330, 470, 810, 1038, 810, 470, 330]; let k = 0; while (k < 7 && ahead(STOP_S[13 + k], s) > ahead(STOP_S[13 + k], STOP_S[14 + k])) k++; const a = STOP_S[13 + k], b = STOP_S[13 + (k + 1) % 8]; return [X[k] + (X[(k + 1) % 8] - X[k]) * Math.min(1, ahead(a, s) / ahead(a, b)), 360 + Y]; }
   if (isTeal(s)) { // out and back along the same line on the map. d counts from Upper Kettle towards the airport.
     const far = y0 - 202 + 66 + 690 - 372, D = [0, y0 - 80 - Y, far, y0 - 80 - Y, 0, y0 - 360 - Y, y0 - y1, y0 - 664 - Y, y0 - y1, y0 - 360 - Y];
     let k = 0; while (k < 9 && ahead(STOP_S[2 + k], s) > ahead(STOP_S[2 + k], STOP_S[2 + (k + 1) % 10])) k++; const a = STOP_S[2 + k], b = STOP_S[2 + (k + 1) % 10]; let d = D[k] + (D[(k + 1) % 10] - D[k]) * Math.min(1, ahead(a, s) / ahead(a, b));
@@ -44,15 +44,15 @@ export function drawMap(g) {
   g.fillStyle = '#ffe0a0'; g.beginPath(); g.ellipse(880, 160, 214, 48, 0, 0, 7); g.fill(); g.fillStyle = '#c4e6a9'; g.beginPath(); g.ellipse(880, 158, 200, 38, 0, 0, 7); g.fill();
   g.save(); g.translate(664, 214); g.rotate(-0.22); g.fillStyle = '#fffaf0'; g.beginPath(); g.roundRect(-34, -8, 68, 16, 8); g.fill(); g.fillStyle = C.tomato; g.beginPath(); g.moveTo(-4, 0); g.lineTo(-20, 26); g.lineTo(-8, 26); g.lineTo(14, 0); g.moveTo(-34, -4); g.lineTo(-42, -22); g.lineTo(-32, -22); g.lineTo(-20, -6); g.fill(); g.restore();
   // the lines
-  for (const [w, c] of [[34, '#fffaf0'], [22, C.teal]]) line(c, w, [], () => { g.moveTo(690, 160); g.lineTo(372, 160); g.arc(372, 202, 42, -Math.PI / 2, Math.PI, true); g.lineTo(330, 664 + Y); }); line(pale('#f0a800'), 20, [2, 31], () => { g.moveTo(62, 360 + Y); g.lineTo(1038, 360 + Y); });
+  for (const [w, c] of [[34, '#fffaf0'], [22, C.teal]]) line(c, w, [], () => { g.moveTo(690, 160); g.lineTo(372, 160); g.arc(372, 202, 42, -Math.PI / 2, Math.PI, true); g.lineTo(330, 664 + Y); });
   line('#fffaf0', 34, [], () => g.roundRect(x0, y0, x1 - x0, y1 - y0, R)); line(C.tomato, 22, [], () => g.roundRect(x0, y0, x1 - x0, y1 - y0, R));
+  for (const [w, c] of [[34, '#fffaf0'], [22, '#f5ac00']]) line(c, w, [], () => { g.moveTo(62, 360 + Y); g.lineTo(1038, 360 + Y); });
   for (const p of STOPS) {
     const open = p.st !== undefined, ink = open ? C.navy : '#5d7a74', w = open ? 27 : 17;
     if (p.change) { g.fillStyle = ink; g.beginPath(); g.roundRect(p.x - w - 1, p.y - w - 1, 2 * w + 2, 2 * w + 2, 13); g.fill(); g.fillStyle = open ? '#fffaf0' : '#e3f1d6'; g.beginPath(); g.roundRect(p.x - w + 7, p.y - w + 7, 2 * w - 14, 2 * w - 14, 8); g.fill(); } else { dot(p.x, p.y, w, ink); dot(p.x, p.y, w - 7, '#e3f1d6'); }
-    const size = p.size || (open ? 36 : 25), rows = p.split ? p.name.split(' ') : [p.name]; rows.forEach((r, i) => T(r, p.lx, p.ly + i * 27, size, ink, p.al, open ? 800 : 600));
+    const size = p.size || (open ? 36 : 25), rows = p.split ? p.name.split(' ') : [p.name]; rows.forEach((r, i) => T(r, p.lx, p.ly + i * 30, size, ink, p.al, open ? 800 : 600));
   }
   // the heading looks like a station sign
   g.fillStyle = C.navy; g.fillRect(0, 0, MW, 70); g.fillStyle = C.tomato; g.fillRect(0, 70, MW, 12); T(NAME, 28, 38, 50, C.white, 'left', 400, 'Bungee'); T('This is where the trains go.', MW - 28, 37, 28, C.white, 'right', 600);
-  line(pale('#f0a800'), 14, [2, 22], () => { g.moveTo(706, 806); g.lineTo(778, 806); }); T('This line is being built.', 802, 807, 21, '#3f5f58', 'left', 600);
 }
 let cv = null; export const mapCanvas = () => { if (!cv) { cv = document.createElement('canvas'); cv.width = MW * 1.5; cv.height = MH * 1.5; const g = cv.getContext('2d'); g.scale(1.5, 1.5); drawMap(g); } return cv; };

@@ -1,6 +1,7 @@
 // Where a person may stand, and how they get between a seat and a platform.
 // While a train is docked, car x and station x differ only by the car's offset, and heights match.
 import { SPACING, DOORX } from './train.js';
+import { claim, aboard, leave } from './lifts.js';
 export const DECK = 1.05, DOOR = [-DOORX, DOORX], off = (car) => (1 - car) * SPACING;
 export const EDGE = 2.31;                                               // as close to the track as anyone stands
 export const PLAT = [
@@ -14,7 +15,8 @@ export const LIFT = 24;                                                 // where
 { const { solid, benches, spots } = PLAT[1], plain = solid.filter((r) => r[0] !== -20), box = [[LIFT - 1.35, 5.1, LIFT - 0.95, 7.1], [LIFT + 0.95, 5.1, LIFT + 1.35, 7.1]], mark = [-20, 4.5, -16, 7.1];
   const make = (name, more, extra = {}, base = plain) => { const s = [...base, ...more, ...(extra.lift !== undefined ? box : [])]; return { name, z: [EDGE, 6.85], solid: s, benches, spots: spots.filter(([x, z]) => !s.some((r) => x > r[0] - 0.3 && x < r[2] + 0.3 && z > r[1] - 0.3 && z < r[3] + 0.3)), ...extra }; };
   const hall = [[-10.4, 5.9, -7.6, 7.1], [11.6, 5.9, 14.4, 7.1]], seats = { benches: [[-9.6, 6.3], [-8.4, 6.3], [12.4, 6.3], [13.6, 6.3]] };
-  PLAT.push(make('c', [[-22.3, 6.3, -21.7, 7.1]], { lift: 6 }), make('gull', [mark], { lift: 5 }), make('airport', [mark]), make('gull back', [mark], { lift: 3 }), make('kettle south', [mark], { lift: 2 }), make('button south', [mark], { lift: 11 }), make('marmalade south', [mark], { ...seats, lift: 10 }, hall), make('mitten', [mark]), make('marmalade north', [mark], { ...seats, lift: 8 }, hall), make('button north', [mark], { lift: 7 }));
+  PLAT.push(make('c', [[-22.3, 6.3, -21.7, 7.1]], { lift: [6] }), make('gull', [mark], { lift: [5] }), make('airport', [mark]), make('gull back', [mark], { lift: [3] }), make('kettle south', [mark], { lift: [2] }), make('button south', [mark], { lift: [11, 14, 20] }), make('marmalade south', [mark], { ...seats, lift: [10] }, hall), make('mitten', [mark]), make('marmalade north', [mark], { ...seats, lift: [8] }, hall), make('button north', [mark], { lift: [7, 14, 20] }));
+  PLAT.push(make('saltshaker', []), make('lantern', [mark]), make('button east', [mark], { lift: [20, 7, 11] }), make('lawn east', [mark]), make('pickle east', [mark]), make('pond', [mark]), make('pickle west', [mark]), make('lawn west', [mark]), make('button west', [mark], { lift: [14, 7, 11] }));
   const flight = (a, b, x0, x1, za, zb, h) => { const sum = za + zb + RUN, k = 10; PLAT[a].stairs = { x0, x1, z0: za - 0.7, z1: za + RUN - 0.2, link: za + RUN - 0.4, to: b, k, sum, up: h, y: (z) => climb(z, za, h) }; PLAT[b].stairs = { x0: k - x1, x1: k - x0, z0: zb - 0.7, z1: zb + 0.8, link: zb + 0.6, to: a, k, sum, up: -h, y: (z) => -climb(z, zb, h) }; };
   flight(1, 2, 23.3, 26.3, 7.3, 7.3, 3.8); flight(0, 10, 5.1, 8.1, 9.7, 7.3, -2.6); }
 export const onStairs = (st, x, z) => { const q = PLAT[st].stairs; return !!q && z > q.z0 && z < q.z1 && x > q.x0 && x < q.x1; };
@@ -34,25 +36,29 @@ export function route(st, from, to) {
 }
 // the ways from one platform to another at the same station
 export function climbPath(st, from, to, lane = 0) { const q = PLAT[st].stairs, b = PLAT[q.to].stairs, x = (q.x0 + q.x1) / 2 + lane, foot = [x, q.z0 - 0.7], top = [q.k - x, b.z0 - 0.7]; return [...route(st, from, foot), { x, z: q.link + 0.05, link: q.to, q }, { x: top[0], z: top[1] }, ...route(q.to, top, to)]; }
-export function liftPath(st, from, to) { const f = [LIFT, 4.3], b = PLAT[st].lift; return [...route(st, from, f), { x: LIFT, z: 6.3, lift: b }, { x: LIFT, z: 4.3 }, ...route(b, f, to)]; }
+// People queue beside the lift, step in when it is their turn, and come out when the doors open again.
+export function liftPath(st, from, to, _lane = 0, b = PLAT[st].lift[0]) { const q = [LIFT - 1.7, 4.1], out = [LIFT - 0.2, 3.7]; return [...route(st, from, q), { x: q[0], z: q[1], call: b }, { x: LIFT, z: 4.7 }, { x: LIFT + 0.45, z: 6.35, lift: b }, { x: LIFT, z: 4.7 }, { x: out[0], z: out[1], free: true }, ...route(b, out, to)]; }
 // the tread under a foot, compared with the smooth slope a body follows
 const TREAD = 0.4; export const tread = (st, x, z) => { const q = PLAT[st].stairs; if (!q || z < q.z0 || x < q.x0 - 0.6 || x > q.x1 + 0.6) return 0; const a = q.z0 + 0.7, n = Math.floor((z - a) / TREAD); return n < 0 ? 0 : q.y(a + (n + 0.5) * TREAD); };
-export const ways = (st) => [PLAT[st].stairs && { to: PLAT[st].stairs.to, path: climbPath }, PLAT[st].lift !== undefined && { to: PLAT[st].lift, path: liftPath }].filter(Boolean);
+export const ways = (st) => [PLAT[st].stairs && { to: PLAT[st].stairs.to, path: climbPath }, ...(PLAT[st].lift || []).map((b) => ({ to: b, path: (s, f, t, l) => liftPath(s, f, t, l, b) }))].filter(Boolean);
 export const platFree = (st, x, z) => { const p = PLAT[st]; return onStairs(st, x, z) || Math.abs(x) < 26.3 && z >= p.z[0] && z <= p.z[1] && !p.solid.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3]); };
+// between two seats that face each other there is room to stand right at the window
+export const BOOTH = 2.145, booth = (x) => Math.abs(Math.abs(x) - BOOTH) < 0.3;
 export const nook = (x) => Math.abs(x) < 0.72, byDoor = (x, w = 0.8) => Math.abs(Math.abs(x) - DOORX) < w;
-export const carFree = (x, z) => (Math.abs(z) < 0.52 && Math.abs(x) < 7.3) || (byDoor(x) && Math.abs(z) < 1.54) || (nook(x) && z < 0 && z > -1.1);
+export const carFree = (x, z) => (Math.abs(z) < 0.52 && Math.abs(x) < 7.3) || (byDoor(x) && Math.abs(z) < 1.54) || (booth(x) && Math.abs(z) < 1.52) || (nook(x) && z < 0 && z > -1.1);
 const nearDoor = (x) => (x < 0 ? DOOR[0] : DOOR[1]);
 export const aisleOf = (q) => [q.x + (Math.abs(Math.cos(q.yaw)) > 0.5 ? Math.cos(q.yaw) * 0.55 : 0), 0];
 // each step is { x, z } in the current frame, and 'swap' moves the walker into the other frame
 export function pathOut(from, car, to, st) { const d = nearDoor(from[0]), o = off(car), out = [d + o, 2.9]; return [{ x: from[0], z: 0 }, { x: d, z: 0 }, { x: d, z: 1.81, swap: 'plat', car }, { x: out[0], z: out[1] }, ...(to ? route(st, out, to) : [])]; }
 export function pathIn(from, car, to, st) { const o = off(car), d = to ? nearDoor(to[0]) : (Math.abs(from[0] - o - DOOR[0]) < Math.abs(from[0] - o - DOOR[1]) ? DOOR[0] : DOOR[1]); return [...route(st, from, [d + o, 2.9]), { x: d + o, z: 1.91, swap: 'car', car }, { x: d, z: 0 }, ...(to ? [{ x: to[0], z: 0 }] : [])]; }
+const stop = (p) => p.swap || p.free || p.link !== undefined || p.lift !== undefined || p.call !== undefined;
 // walk o along o.path. gate() says whether the doors will let them through.
 export function follow(o, dt, speed, gate) {
   const p = o.path[0]; if (!p) return false; const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), step = speed * dt; if (d > 0.02) o.head = Math.atan2(dz, dx);
   // round the corners a little instead of marching to the exact spot
-  if (o.st !== null && o.st !== undefined && o.path.length > 1 && d < 0.4 && !p.swap && p.link === undefined && p.lift === undefined && !o.path[1].swap && o.path[1].link === undefined && o.path[1].lift === undefined) { o.path.shift(); return true; }
+  if (o.st !== null && o.st !== undefined && o.path.length > 1 && d < 0.4 && !stop(p) && !stop(o.path[1])) { o.path.shift(); return true; }
   if (d > step) { o.x += dx / d * step; o.z += dz / d * step; return true; }
-  o.x = p.x; o.z = p.z; if (p.lift !== undefined) o.change(p.lift); if (p.link !== undefined) { const { k, sum } = p.q, X = k - o.x, Z = sum - o.z; if (o.vx !== undefined) { o.vx = k - o.vx; o.vz = sum - o.vz; } o.x = X; o.z = Z; o.head += Math.PI; o.yaw += Math.PI; o.change(p.link); }
+  o.x = p.x; o.z = p.z; if (p.call !== undefined && !claim(o)) { o.wait = 0.3; o.head = 0.9; return true; } if (p.lift !== undefined && !aboard(o, p.lift)) { o.wait = 0.12; o.head = -Math.PI / 2; return true; } if (p.free) leave(o); if (p.link !== undefined) { const { k, sum } = p.q, X = k - o.x, Z = sum - o.z; if (o.vx !== undefined) { o.vx = k - o.vx; o.vz = sum - o.vz; } o.x = X; o.z = Z; o.head += Math.PI; o.yaw += Math.PI; o.change(p.link); }
   if (p.swap) { if (!gate()) { o.path = []; o.stuck = true; return false; } const k = p.swap === 'plat' ? off(p.car) : -off(p.car); o.x += k; if (o.vx !== undefined) o.vx += k; o.swap(p); }
   o.path.shift(); return o.path.length > 0;
 }

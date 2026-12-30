@@ -14,7 +14,7 @@ const DOORH = DOORS.map((x) => [x - DW, FLOOR, x + DW, 3.62, 0.12]);
 // a few real metro colours, each with one job: cream walls, teal seats, tangerine end benches, yellow for anything you hold or walk through
 const IN = { wall: '#fff3d9', trim: '#ffffff', floor: '#7f9fc6', fleck: ['#a9c1de', '#6b8bb4', '#fff3d9'], steel: '#ffc53a', seat: '#1ba098', bench: '#ff8a3c', base: '#fff8ea', door: '#ffc53a', gate: '#1ba098', desk: '#1ba098', shell: C.tomato, stripe: '#ffc53a' };
 // the same train in each line's colours
-export const LIVERY = { red: { ...IN }, teal: { ...IN, shell: '#17a398', seat: '#f0644a', gate: '#f0644a', desk: '#f0644a', bench: '#ffb23a' } }; const built = new Map();
+export const LIVERY = { red: { ...IN }, teal: { ...IN, shell: '#17a398', seat: '#f0644a', gate: '#f0644a', desk: '#f0644a', bench: '#ffb23a' }, yellow: { ...IN, shell: '#ffc53a', stripe: '#fffaf0', door: '#3f7fe0', seat: '#3f7fe0', gate: '#3f7fe0', desk: '#3f7fe0' } }; const built = new Map();
 
 function seatsFor(car) {
   const out = [], pair = (x, yaw, side) => [0.8, 1.34].forEach((z) => out.push({ car, x, z: z * side, yaw }));

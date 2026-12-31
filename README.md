@@ -1,17 +1,65 @@
+<div align="center">
+
 # TUBA, the weird guy metro
+
+<img src="docs/ride.gif" alt="A ride on the red, yellow and teal lines" width="100%">
+
+</div>
 
 The Tiny Underground and Bridge Authority runs three very small metro lines, and you can ride them in your browser. You sit inside the train with a lot of tall, lanky people whose heads are animals. You are a shrimp.
 
 The red line loops under the river and over the rooftops through Marmalade Square, Pickle Bend, Saltshaker Bridge, Upper Kettle and Button Market. The teal line crosses the big red bridge to Goose Island Airport at one end, and climbs through Button Market to Mitten Mountain at the other. The yellow line runs above the main road, from Lantern Park past Library Lawn and Pickle Bend to Far Pond. It crosses the red line at Button Market and at Pickle Bend. You change between lines by the stairs or the lift.
 
-![A ride on the red, yellow and teal lines](docs/ride.gif)
+<table>
+<tr>
+<td width="50%" align="center" valign="top">
 
-| | |
-| --- | --- |
-| ![Marmalade Square station](docs/platform.jpg) | ![A frog with a guitar on the red line](docs/inside.jpg) |
-| ![A bear on a landline on the teal line](docs/landline.jpg) | ![Button Market, where the yellow and teal lines cross](docs/market.jpg) |
-| ![The town around Marmalade Square, with the station cut open underneath](docs/town.jpg) | ![Pickle Bend, where the red and yellow lines cross](docs/pickle.jpg) |
-| ![Mitten Mountain and its ski run](docs/mountain.jpg) | ![The big red bridge to Goose Island](docs/bridge.jpg) |
+<img src="docs/platform.jpg" alt="Marmalade Square station" width="100%">
+
+</td>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/inside.jpg" alt="A frog with a guitar on the red line" width="100%">
+
+</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/landline.jpg" alt="A bear on a landline on the teal line" width="100%">
+
+</td>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/market.jpg" alt="Button Market, where the yellow and teal lines cross" width="100%">
+
+</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/town.jpg" alt="The town around Marmalade Square, with the station cut open underneath" width="100%">
+
+</td>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/pickle.jpg" alt="Pickle Bend, where the red and yellow lines cross" width="100%">
+
+</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/mountain.jpg" alt="Mitten Mountain and its ski run" width="100%">
+
+</td>
+<td width="50%" align="center" valign="top">
+
+<img src="docs/bridge.jpg" alt="The big red bridge to Goose Island" width="100%">
+
+</td>
+</tr>
+</table>
 
 ## Running it
 

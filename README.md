@@ -90,3 +90,7 @@ The scripts in `tools/` check the game in a real browser. They need `puppeteer-c
 ## Credits
 
 The announcers were recorded with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The page uses [three.js](https://threejs.org) (MIT) and the fonts Bungee, Rubik, Caprasimo and Young Serif (SIL Open Font License). Their licenses are in `licenses/`.
+
+## License
+
+The code is [MIT licensed](LICENSE). The fonts, the announcer voice and three.js keep their own licenses, as described above.

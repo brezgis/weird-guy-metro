@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { C, TOYS, Model, mat, sign, text, rng, hanger, matte, basic } from './kit.js';
 import { CAST, stranger } from './people.js';
 import { local } from './south.js';
+import { button, card } from './toys.js';
 const Q = Math.PI / 2, STONE = '#f3e6cf', PALE = '#fff6e2', IRON = '#15807c', NAVY = C.navy;
 const X0 = -322, X1 = -254, CX = (X0 + X1) / 2, W = X1 - X0, Z = 40, EAVE = 15, RISE = 19, R = (Z * Z + RISE * RISE) / (2 * RISE), CY = EAVE + RISE - R;
 const SUN_ = [0.775, 0.625];                                             // how far the light has moved sideways for every metre it falls
@@ -25,7 +26,7 @@ export function grand({ g, add, mv, movers }) {
     for (let z = -25; z <= 25; z += 5) { const h = CY + Math.sqrt(r2 * r2 - z * z) - lo; m.box(0.28, h, 0.4, IRON, z, lo, 0, 0.04); } m.box(half * 1.6, 0.25, 0.36, IRON, 0, 27.4, 0, 0.04);
     for (const z of [-26.4, -14.4, 14.4, 26.4]) { m.box(1.9, 0.8, 1.9, IRON, z, 0, 0, 0.05); m.box(1.8, 0.35, 1.8, C.sun, z, 6, 0, 0.05); }
     // buttons sewn on over the arches
-    [-32.7, -20.4, 20.4, 32.7].forEach((z, k) => { for (const f of [-1, 1]) { m.cyl(1.05, 1.05, 0.2, TOYS[(k * 2 + 1) % TOYS.length], z, 13.3 - 0.1, f * 0.72, 28, Q); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.cyl(0.15, 0.15, 0.08, NAVY, z + a * 0.3, 13.26 + b * 0.3, f * 0.82, 12, Q); } }); m.in(null);
+    [-32.7, -20.4, 20.4, 32.7].forEach((z, k) => { for (const f of [-1, 1]) { button(m, 1.05, 0.2, TOYS[(k * 2 + 1) % TOYS.length], mat(z, 13.3, f * 0.72, 0, f * Q)); } }); m.in(null);
     const pane = new THREE.Mesh(new THREE.ShapeGeometry(end.holes[0] && (() => { const s = new THREE.Shape(); s.moveTo(half, lo); arc(s, r2, half, true); return s; })(), 24), new THREE.MeshLambertMaterial({ color: '#cfeef2', transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })); put(pane, x, 0, 0, Q);
     for (const f of [-1, 1]) put(sign(20, 1.7, (c, w, h) => { c.fillStyle = IRON; c.fillRect(0, 0, w, h); text(c, 'BUTTON MARKET', w / 2, h / 2 + 0.06, 1.25, PALE, { font: 'Bungee', weight: 400, max: w * 0.92 }); }, matte, 60), x + f * 0.72, 21.2, 0, f * Q); }
   // ── the roof ── iron ribs, glass down both sides, and a painted sky along the middle
@@ -41,7 +42,7 @@ export function grand({ g, add, mv, movers }) {
   // ── the floor ──
   for (const [a, b] of [[X0 + 0.8, -304.8], [-295.2, X1 - 0.8]]) for (const [c, d] of [[-Z + 0.8, -4.8], [4.8, Z - 0.8]]) { m.box(b - a, 0.05, d - c, '#fdeedd', (a + b) / 2, 0.1, (c + d) / 2, 0.01); const nx = Math.round((b - a) / 2.4), nz = Math.round((d - c) / 2.4), sx = (b - a) / nx, sz = (d - c) / nz; for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) if ((i + k) % 2) m.box(sx, 0.02, sz, '#f7c9c0', a + (i + 0.5) * sx, 0.15, c + (k + 0.5) * sz, 0.001); }
   // ── clocks ── one with four faces over the middle, and one in each end window
-  const faces = []; const clock = (M, s) => { m.in(M); m.cyl(s * 1.12, s * 1.12, 0.3, C.sun, 0, -0.15, 0, 40, Q); m.cyl(s, s, 0.1, PALE, 0, -0.05, 0.16, 40, Q); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; m.box(s * (k % 3 ? 0.05 : 0.09), s * 0.18, 0.05, NAVY, Math.sin(a) * s * 0.84, Math.cos(a) * s * 0.84 - s * 0.09, 0.22, 0.01, 0, 0, -a); } m.in(null); faces.push([M, s]); };
+  const faces = []; const clock = (M, s) => { m.in(M); m.cyl(s * 1.12, s * 1.12, 0.3, C.sun, 0, -0.15, 0, 40, Q); m.cyl(s, s, 0.1, PALE, 0, -0.05, 0.16, 48, Q); for (let k = 0; k < 12; k++) card(m, s * (k % 3 ? 0.045 : 0.085), s * 0.19, s * 0.022, NAVY, mat(0, 0, 0.225, 0, 0, -k * Math.PI / 6).multiply(mat(0, s * 0.83, 0))); m.in(null); faces.push([M, s]); };
   const mid = [CX, 25.6, 0]; m.box(0.35, vault(0) - 28.6, 0.35, C.sun, mid[0], 28.4, 0, 0.05); m.box(4.7, 5.6, 4.7, IRON, mid[0], mid[1] - 2.8, 0, 0.5); m.box(5.3, 0.5, 5.3, C.sun, mid[0], mid[1] + 2.7, 0, 0.12); m.box(5.3, 0.5, 5.3, C.sun, mid[0], mid[1] - 3.2, 0, 0.12); m.cyl(1.1, 0.2, 1, C.tomato, mid[0], mid[1] + 3.2, 0, 20);
   for (let k = 0; k < 4; k++) clock(mat(...mid, k * Q).multiply(mat(0, 0, 2.4)), 1.95); for (const x of [X0, X1]) for (const f of [-1, 1]) clock(mat(x, 27.4, 0, f * Q).multiply(mat(0, 0, 0.3)), 3);
   { const one = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.38, 0), H = new THREE.InstancedMesh(one, new THREE.MeshLambertMaterial({ color: NAVY }), faces.length * 2), S = new THREE.Vector3(); H.frustumCulled = false; let last = -1; g.add(H); movers.push([H, () => { const d = new Date(), t = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); if (t === last) return; last = t; faces.forEach(([M, s], k) => { H.setMatrixAt(k * 2, M.clone().multiply(mat(0, 0, 0.27, 0, 0, -t / 43200 * 2 * Math.PI)).scale(S.set(s * 0.11, s * 0.55, 0.05))); H.setMatrixAt(k * 2 + 1, M.clone().multiply(mat(0, 0, 0.33, 0, 0, -t / 3600 * 2 * Math.PI)).scale(S.set(s * 0.07, s * 0.8, 0.05))); }); H.instanceMatrix.needsUpdate = true; }, null]); }

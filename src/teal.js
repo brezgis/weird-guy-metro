@@ -1,7 +1,7 @@
 // The teal line: a second platform at Upper Kettle, Gull Landing on its pier, the big red bridge, and Goose Island.
 import { grand } from './grand.js';
 import * as THREE from 'three';
-import { C, Model, sign, text, mat, boxGeo, hanger, matte } from './kit.js';
+import { C, Model, sign, text, mat, boxGeo, softBox, hanger, matte } from './kit.js';
 import { nameSign, bench } from './furniture.js';
 import * as T from './path.js';
 import { NAME, STATIONS } from './name.js';
@@ -12,6 +12,8 @@ import { lift } from './lift.js';
 import { south } from './south.js';
 import { yellow } from './yellow.js';
 import { island } from './island.js';
+import { paint, pattern, bands, spots } from './paint.js';
+import { both, label, over, stripes } from './toys.js';
 const { frame, at, height, TEAL, TOTAL2, OUT, BACK, deck } = T;
 const X0 = -9.5, NAVY = C.navy, RED = C.tomato, RED2 = '#d83f2b', PALE = '#8fdcd3', DEEP = '#128a80';
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -95,12 +97,12 @@ export function teal({ g, add, mv, r, ads, leds, roads, movers, buildOn }) {
   station(1, T.STATION_B, STATIONS.b, { ...plain, line: C.tomato, leg: C.teal, deep: 0.2, rail: C.tomato, pole: C.tomato, roof: C.tomato, seats: [C.teal, C.pink], pot: C.lilac, extra: (m) => { m.box(3, 0.3, 2.2, NAVY, -18, 1.05, 5.9, 0.08); m.box(2.6, 2.1, 2.2, C.sun, -18, 1.35, 5.9, 0.55); m.box(1.3, 0.3, 1.3, C.white, -18, 3.4, 5.9, 0.1); m.box(0.35, 0.35, 0.35, C.tomato, -18, 3.65, 5.9, 0.1); m.box(1.1, 0.4, 0.4, C.sun, -16.4, 2.5, 5.9, 0.14, 0, 0, 0.7); m.box(0.2, 1.3, 0.3, NAVY, -19.7, 1.8, 5.9, 0.07); for (const y of [1.85, 2.95]) m.box(0.6, 0.2, 0.3, NAVY, -19.5, y, 5.9, 0.07); } });
   station(2, T.STATION_C, STATIONS.b, { ...plain, leg: C.sun, deep: 0.3, extra: (m, hang) => stairs(m, hang) });
   const pier = { ...plain, floor: '#e9d3ad', seam: '#c7a878', deep: 8, leg: C.white, rail: C.blue, pole: C.white, roof: C.blue, seats: [C.sun, RED], pot: C.pink };
-  const gull = (m) => { m.box(3.6, 0.3, 2.4, NAVY, -18, 1.05, 5.8, 0.08); for (const x of [-18.4, -17.6]) m.box(0.16, 0.8, 0.16, C.orange, x, 1.35, 5.8, 0.03); m.box(2.6, 1.3, 1.4, C.white, -18, 2.1, 5.8, 0.55); m.box(1.7, 0.3, 1.5, C.grey, -18.5, 2.75, 5.8, 0.12, 0, 0, 0.12); m.box(0.7, 0.24, 0.9, NAVY, -19.6, 2.75, 5.8, 0.08); m.box(0.95, 1.5, 0.95, C.white, -17, 2.8, 5.8, 0.4); m.box(0.7, 0.24, 0.3, C.sun, -16.3, 3.6, 5.8, 0.08); m.box(0.16, 0.12, 0.31, RED, -16.02, 3.58, 5.8, 0.03); for (const k of [-0.48, 0.48]) m.box(0.16, 0.2, 0.04, NAVY, -16.8, 3.78, 5.8 + k, 0.01);
+  const RING = pattern(new THREE.TorusGeometry(0.4, 0.1, 10, 36), C.white, [[(x, y) => Math.cos(4 * Math.atan2(y, x)) - 0.5, RED]]), gull = (m) => { m.box(3.6, 0.3, 2.4, NAVY, -18, 1.05, 5.8, 0.08); for (const x of [-18.4, -17.6]) m.box(0.16, 0.8, 0.16, C.orange, x, 1.35, 5.8, 0.03); m.box(2.6, 1.3, 1.4, C.white, -18, 2.1, 5.8, 0.55); m.box(1.7, 0.3, 1.5, C.grey, -18.5, 2.75, 5.8, 0.12, 0, 0, 0.12); m.box(0.7, 0.24, 0.9, NAVY, -19.6, 2.75, 5.8, 0.08); paint(m, pattern(softBox(0.95, 1.5, 0.95, 0.4, 3), C.white, [[spots([-1, 1].map((e) => [0.2, 0.33, e * 0.46, 0.1])), NAVY]], 0.07), mat(-17, 3.55, 5.8)); paint(m, pattern(softBox(0.7, 0.24, 0.3, 0.08, 2), C.sun, bands((x) => x, [0.19], RED)), mat(-16.3, 3.72, 5.8));
     // life rings on the railing
-    for (const x of [-24.5, -5, 6.5]) { for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * Math.PI; m.box(0.26, 0.2, 0.16, k % 3 ? C.white : RED, x + Math.cos(a) * 0.4, 1.65 + Math.sin(a) * 0.4, 7.0, 0.05, 0, 0, a + Math.PI / 2); } } };
+    for (const x of [-24.5, -5, 6.5]) paint(m, RING, mat(x, 1.75, 7.0)); };
   station(3, T.GULL_OUT, STATIONS.c, { ...pier, extra: gull }); station(5, T.GULL_BACK, STATIONS.c, { ...pier, roof: RED, extra: gull });
   station(4, T.AIRPORT, STATIONS.d, { ...plain, floor: '#f3f1ea', seam: '#cfd3dc', tile: 2, deep: 0.3, leg: C.white, rail: C.teal, pole: C.white, roof: C.sun, seats: [C.teal, C.teal], pot: C.white, extra: (m, hang) => {
-    for (const [x, z, w, h, d, c] of [[-19.2, 5.8, 1.2, 1.5, 0.7, RED], [-18, 6.1, 0.9, 1.1, 0.6, C.teal], [-17, 5.6, 1, 0.8, 0.7, C.sun], [-17, 5.6, 0.8, 0.5, 0.6, C.lilac]]) { const y = c === C.lilac ? 1.9 : 1.05; m.box(w, h, d, c, x, y, z, 0.14); for (const k of [-0.25, 0.25]) m.box(0.08, h + 0.02, d + 0.04, NAVY, x + k * w, y - 0.01, z, 0.01); m.box(0.34, 0.16, 0.1, NAVY, x, y + h, z, 0.03); }
+    for (const [x, z, w, h, d, c] of [[-19.2, 5.8, 1.2, 1.5, 0.7, RED], [-18, 6.1, 0.9, 1.1, 0.6, C.teal], [-17, 5.6, 1, 0.8, 0.7, C.sun], [-17, 5.6, 0.8, 0.5, 0.6, C.lilac]]) { const y = c === C.lilac ? 1.9 : 1.05; paint(m, pattern(softBox(w, h, d, 0.14, 2), c, stripes((q) => q, [-0.25, 0.25].map((k) => [k * w - 0.04, k * w + 0.04]), c, NAVY)), mat(x, y + h / 2, z)); m.box(0.34, 0.16, 0.1, NAVY, x, y + h, z, 0.03); }
     const s = sign(3.4, 0.8, (q, w, h) => { q.fillStyle = C.sun; q.fillRect(0, 0, w, h); text(q, 'Gates 1 to 3', w / 2, h / 2 + 0.02, 0.32, NAVY, { max: w * 0.9 }); }, matte, 180); m.box(3.52, 0.92, 0.1, NAVY, 24.3, 2.64, 6.96, 0.03); hang(s, 24.3, 3.1, 6.9, Math.PI); for (const k of [-1.4, 1.4]) m.box(0.12, 1.6, 0.12, NAVY, 24.3 + k, 1.05, 6.96, 0.03); } });
 
   south({ g, add, mv, r, station, plain, roads, movers, buildOn });
@@ -128,15 +130,17 @@ export function teal({ g, add, mv, r, ads, leds, roads, movers, buildOn }) {
   // the goose. It is the island's, so it gets the best spot.
   const G = mat(66, 0, -790, -0.9 + Math.PI); is.in(G); is.box(15, 1.6, 11, C.lilac, 0, 0, 0, 0.4); for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283; is.box(0.9, 0.9, 0.9, [C.pink, C.sun, RED, C.white][k % 4], Math.cos(a) * 9.4, 0, Math.sin(a) * 7.4, 0.3); }
   for (const k of [-1.3, 1.3]) { is.box(0.7, 2.8, 0.7, C.orange, 0, 1.6, k, 0.15); is.box(2, 0.4, 1.6, C.orange, 0.5, 1.6, k, 0.12); } is.box(10, 5.6, 6.4, C.white, -0.6, 3.9, 0, 2.3); is.box(3.4, 1.8, 3.6, C.white, -5.6, 6.8, 0, 0.8, 0, 0, -0.4); for (const k of [-1, 1]) is.box(6, 3, 0.9, '#dfe4ee', -1.2, 5.2, k * 3.1, 0.4, 0, 0, -0.12);
-  is.box(2.1, 7.6, 2.1, C.white, 4, 7, 0, 0.95); is.box(3.4, 2.6, 2.7, C.white, 4.5, 13.6, 0, 1); is.box(2.4, 1, 1.5, C.orange, 7, 14, 0, 0.4); for (const k of [-1, 1]) is.box(0.55, 0.7, 0.12, NAVY, 5.2, 15, k * 1.32, 0.04); is.box(2.5, 0.8, 2.5, RED, 4, 8.6, 0, 0.3); is.box(0.9, 2.2, 0.3, RED, 5.1, 6.9, 0.7, 0.1, 0, 0, 0.2);
+  is.box(2.1, 7.6, 2.1, C.white, 4, 7, 0, 0.95); paint(is, pattern(softBox(3.4, 2.6, 2.7, 1, 3), C.white, [[spots([-1, 1].map((e) => [0.7, 0.45, e * 1.35, 0.33])), NAVY]], 0.2), mat(4.5, 14.9, 0)); is.box(2.4, 1, 1.5, C.orange, 7, 14, 0, 0.4); is.box(2.5, 0.8, 2.5, RED, 4, 8.6, 0, 0.3); is.box(0.9, 2.2, 0.3, RED, 5.1, 6.9, 0.7, 0.1, 0, 0, 0.2);
   is.in(null);
-  const goose = (m) => { m.box(0.95, 0.6, 0.6, C.white, 0, 0.35, 0, 0.24).box(0.24, 0.75, 0.24, C.white, 0.42, 0.7, 0, 0.1).box(0.36, 0.28, 0.28, C.white, 0.48, 1.36, 0, 0.1).box(0.26, 0.11, 0.16, C.orange, 0.74, 1.4, 0, 0.04).box(0.06, 0.08, 0.3, NAVY, 0.54, 1.51, 0, 0.01); for (const k of [-0.14, 0.14]) m.box(0.07, 0.36, 0.07, C.orange, 0, 0, k, 0.01); };
+  const HEAD = pattern(softBox(0.36, 0.28, 0.28, 0.1), C.white, [[spots([-1, 1].map((e) => [0.07, 0.05, e * 0.13, 0.045])), NAVY]], 0.08), goose = (m) => { paint(m, HEAD, mat(0.48, 1.5, 0)); m.box(0.95, 0.6, 0.6, C.white, 0, 0.35, 0, 0.24).box(0.24, 0.75, 0.24, C.white, 0.42, 0.7, 0, 0.1).box(0.26, 0.11, 0.16, C.orange, 0.74, 1.4, 0, 0.04); for (const k of [-0.14, 0.14]) m.box(0.07, 0.36, 0.07, C.orange, 0, 0, k, 0.01); };
   for (let k = 0; k < 26; k++) { is.in(mat(r.range(20, 120), 0, -790 + r.range(-26, 26), r() * 6)); goose(is); is.in(null); }
   island({ g, add, mv, r, is, goose, movers, buildOn, CX, CZ });
   is.coarse = 0; add(is, true, 80);
 
   // ── planes ──
-  const plane = (a, b) => { const m = new Model(); m.box(13, 2.7, 2.7, C.white, 0, 1.3, 0, 1.15); m.box(12.4, 0.5, 2.76, a, -0.1, 2.05, 0, 0.12); m.box(2.2, 0.75, 2.2, '#4c6fb8', 5.2, 2.95, 0, 0.3); m.box(3.2, 0.36, 16, a, 0.4, 1.75, 0, 0.16); m.box(2, 3.2, 0.4, a, -5.6, 3.4, 0, 0.16, 0, 0, 0.28); m.box(1.6, 0.26, 6, a, -5.6, 3.1, 0, 0.1); for (const k of [-1, 1]) { m.box(2.4, 1.15, 1.15, b, 1.2, 0.75, k * 4.2, 0.5); for (let i = 0; i < 7; i++) m.box(0.5, 0.55, 0.06, NAVY, 3 - i * 1.15, 2.72, k * 1.36, 0.02); m.box(0.25, 1, 0.25, C.grey, -1, 0.4, k * 1.1, 0.03); m.box(0.85, 0.85, 0.4, C.dark, -1, 0, k * 1.1, 0.2); } m.box(0.25, 1, 0.25, C.grey, 4.4, 0.4, 0, 0.03); m.box(0.8, 0.8, 0.4, C.dark, 4.4, 0, 0, 0.2); return m; };
+  // a window lies on the round side of the plane like a sticker
+  const sticker = (e) => { const P = [0, 0.36], l = []; for (let k = 0; k < 16; k++) { const a = (k + 0.5) / 16 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); P.push(0.26 * Math.sign(c) * Math.abs(c) ** 0.5, 0.36 + 0.28 * Math.sign(s) * Math.abs(s) ** 0.5); } const p = [], n = []; for (let k = 0; k < P.length; k += 2) { const y = P[k + 1] - 0.2, z = Math.sqrt(1.18 ** 2 - Math.max(0, y) ** 2); p.push(P[k], P[k + 1], e * (0.2 + z)); n.push(0, Math.max(0, y) / 1.18, e * z / 1.18); } for (let k = 0; k < 16; k++) { const a = k + 1, b = (k + 1) % 16 + 1; l.push(0, ...(e > 0 ? [a, b] : [b, a])); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setIndex(l); return G; }, PANE = { [-1]: sticker(-1), 1: sticker(1) };
+  const plane = (a, b) => { const m = new Model(); paint(m, over(pattern(softBox(13, 2.7, 2.7, 1.15, 3), C.white, stripes((x, y) => y, [[-0.55, -0.1]], C.white, a)), [[label(6.9, 0.62, 3.6, 0.62, 0.22, both), '#4c6fb8']], 0.4), mat(0, 2.65, 0)); for (const e of [-1, 1]) for (let i = 0; i < 7; i++) m.add(PANE[e], NAVY, mat(3 - i * 1.15, 2.65, 0)); m.box(3.2, 0.36, 16, a, 0.4, 1.75, 0, 0.16); m.box(2, 3.2, 0.4, a, -5.6, 3.4, 0, 0.16, 0, 0, 0.28); m.box(1.6, 0.26, 6, a, -5.6, 3.1, 0, 0.1); for (const k of [-1, 1]) { m.box(2.4, 1.15, 1.15, b, 1.2, 0.75, k * 4.2, 0.5); m.box(0.25, 1, 0.25, C.grey, -1, 0.4, k * 1.1, 0.03); m.box(0.85, 0.85, 0.4, C.dark, -1, 0, k * 1.1, 0.2); } m.box(0.25, 1, 0.25, C.grey, 4.4, 0.4, 0, 0.03); m.box(0.8, 0.8, 0.4, C.dark, 4.4, 0, 0, 0.2); return m; };
   [[40, C.teal, C.sun], [72, C.pink, C.teal], [104, C.lilac, RED]].forEach(([x, a, b]) => { const q = add(plane(a, b)); q.position.set(x, 0.1, -872); q.rotation.y = -Math.PI / 2; });
   // one plane keeps landing from the east, turning round and leaving again
   const fly = new THREE.Vector3(), ez = (u) => u * u * (3 - 2 * u);

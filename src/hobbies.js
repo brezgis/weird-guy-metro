@@ -2,15 +2,16 @@
 // Bone 10 carries the main object, and 12 and 13 carry the parts that move on their own.
 // Everything is placed in the torso's space, where the lap is about y = 0.09 and x = 0.15 to 0.5.
 import * as THREE from 'three';
-import { C, Model, mat, detail } from './kit.js';
+import { C, Model, boxGeo, mat, detail } from './kit.js';
 import { FIT } from './fit.js';
+import { bands, paint, pattern, sheet, spots } from './paint.js';
 const K = '#23294a', W = C.white, s = Math.sin;
 export function props(c, { m, box, part, mark, loft }) {
   const p = (...a) => box(10, ...a), q = (...a) => box(12, ...a), n = (...a) => box(13, ...a), col = [C.tomato, C.teal, C.pink, C.sun, C.lilac][(c.id.length + c.body.length + c.body.charCodeAt(1)) % 5], alt = col === C.sun ? C.tomato : C.sun;
   const cyl = (b, r0, r1, h, color, x, y, z, rx = 0) => part(b, new THREE.CylinderGeometry(r1, r0, h, 20), color, x, y, z, rx);
   switch (c.prop) {
     case 'landline': {
-      p(0.2, 0.07, 0.25, col, 0, 0.035, 0, 0.03); p(0.13, 0.07, 0.17, col, -0.01, 0.085, 0, 0.03); cyl(10, 0.062, 0.058, 0.02, W, 0.03, 0.125, 0); cyl(10, 0.024, 0.024, 0.024, col, 0.03, 0.13, 0); for (let k = 0; k < 9; k++) { const a = k / 10 * Math.PI * 2; cyl(10, 0.009, 0.009, 0.006, K, 0.03 + Math.cos(a) * 0.042, 0.137, Math.sin(a) * 0.042); } for (const e of [-1, 1]) p(0.03, 0.05, 0.03, col, -0.05, 0.13, e * 0.06, 0.012);
+      p(0.2, 0.07, 0.25, col, 0, 0.035, 0, 0.03); p(0.13, 0.07, 0.17, col, -0.01, 0.085, 0, 0.03); part(10, pattern(new THREE.CylinderGeometry(0.058, 0.062, 0.02, 20), W, [[spots(Array.from({ length: 9 }, (_, k) => [Math.cos(k * 0.628) * 0.042, 0.01, Math.sin(k * 0.628) * 0.042, 0.0095])), K]], 0.008), W, 0.03, 0.125, 0); cyl(10, 0.024, 0.024, 0.024, col, 0.03, 0.13, 0); for (const e of [-1, 1]) p(0.03, 0.05, 0.03, col, -0.05, 0.13, e * 0.06, 0.012);
       // the receiver lies along z, and a curly cord joins it to the base
       q(0.045, 0.04, 0.2, col, 0, 0.03, 0, 0.018); for (const e of [-1, 1]) q(0.065, 0.055, 0.065, col, 0, 0.0, e * 0.1, 0.025);
       const N = detail.low ? 24 : 110, R = detail.low ? 3 : 5, o = m.p.length / 3, base = [-0.07, 0.04, 0.125], rec = [0, -0.02, 0.1], P = [], P2 = [], w = [];
@@ -18,20 +19,29 @@ export function props(c, { m, box, part, mark, loft }) {
       const g = new THREE.BufferGeometry(), id = []; g.setAttribute('position', new THREE.Float32BufferAttribute(P.flat(), 3)); for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const A = i * R + j, B = i * R + (j + 1) % R; id.push(A, B, A + R, B, B + R, A + R); } g.setIndex(id); g.computeVertexNormals(); m.add(g, col); mark(10, 12, (y, i) => w[i - o], (i) => P2[i - o]); break; }
     case 'typewriter':
       p(0.26, 0.07, 0.34, col, 0, 0.035, 0, 0.03); p(0.12, 0.1, 0.3, col, 0.07, 0.1, 0, 0.035); for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) p(0.026, 0.02, 0.028, W, -0.095 + r * 0.036, 0.077 + r * 0.01, -0.105 + k * 0.035 + (r % 2) * 0.012, 0.009);
-      part(12, new THREE.CylinderGeometry(0.026, 0.026, 0.32, 18), K, 0, 0, 0, Math.PI / 2); for (const e of [-1, 1]) q(0.05, 0.05, 0.02, alt, 0, 0, e * 0.17, 0.01); q(0.006, 0.2, 0.2, '#ffffff', 0.025, 0.1, 0, 0.003, 0, -0.18); for (let k = 0; k < 4; k++) q(0.004, 0.008, 0.13 - (k % 2) * 0.03, '#9aa3b8', 0.021 + k * 0.006, 0.07 + k * 0.034, -0.008 * (k % 2), 0.002, 0, -0.18); break;
+      part(12, new THREE.CylinderGeometry(0.026, 0.026, 0.32, 18), K, 0, 0, 0, Math.PI / 2); for (const e of [-1, 1]) q(0.05, 0.05, 0.02, alt, 0, 0, e * 0.17, 0.01); q(0.005, 0.2, 0.2, '#ffffff', 0.025, 0.1, 0, 0.003, 0, -0.18); part(12, sheet(0.196, 0.196, '#ffffff', [0, 1, 2, 3].map((k) => [-0.036 + k * 0.034, -0.065, -0.028 + k * 0.034, 0.065 - (k % 2) * 0.03, '#9aa3b8']), -0.0031, -1), W, 0.025, 0.1, 0, 0, -0.18); break;
     case 'paper':
-      for (const e of [-1, 1]) { const b = e < 0 ? 12 : 13; box(b, 0.008, 0.46, 0.303, '#fffaf0', 0, 0, e * 0.1485, 0.002); for (const f of [-1, 1]) { const X = f * 0.005; if (f > 0) box(b, 0.004, 0.05, 0.268, K, X, 0.18, e * 0.134, 0.001); box(b, 0.004, 0.13, 0.11, f > 0 ? col : C.mint, X, 0.07, e * 0.15 + 0.058, 0.002); for (let k = 0; k < 9; k++) { box(b, 0.004, 0.009, 0.105, '#a9afc4', X, 0.13 - k * 0.036, e * 0.15 - 0.062, 0.002); if (k > 3) box(b, 0.004, 0.009, 0.105, '#a9afc4', X, 0.13 - k * 0.036, e * 0.15 + 0.06, 0.002); } } } break;
+      for (const e of [-1, 1]) { const b = e < 0 ? 12 : 13; box(b, 0.007, 0.46, 0.303, '#fffaf0', 0, 0, e * 0.1485, 0.002);
+        // the front has a headline, and both sides have a picture and columns of text
+        for (const f of [-1, 1]) { const G = '#a9afc4', l = [[0.005, 0.003, 0.135, 0.113, f > 0 ? col : C.mint]]; if (f > 0) l.push([0.155, -0.1485, 0.205, 0.1195, K]); for (let k = 0; k < 9; k++) { const y = 0.13 - k * 0.036; l.push([y - 0.0045, -0.116, y + 0.0045, -0.011, G]); if (k > 3) l.push([y - 0.0045, 0.006, y + 0.0045, 0.111, G]); } part(b, sheet(0.455, 0.298, '#fffaf0', l, f * 0.0042, f), W, 0, 0, e * 0.1485); } } break;
     case 'knitting': {
       for (const b of [12, 13]) { part(b, new THREE.CylinderGeometry(0.007, 0.007, 0.34, 8), W, 0, 0, 0); part(b, new THREE.SphereGeometry(0.018, 12, 8), alt, 0, -0.17, 0); }
-      const cs = [col, W, alt]; for (let k = 0; k < 13; k++) { const y = 0.02 - k * 0.036, over = Math.max(0, k - 6); p(0.03, 0.044, 0.17, cs[k % 3], 0.0 + over * 0.036, k > 6 ? 0.02 - 6 * 0.036 : y, 0, 0.014, 0, 0); }
-      part(10, new THREE.SphereGeometry(0.075, 20, 14), col, -0.06, -0.15, 0.17); for (const a of [0, 0.8, 1.7]) part(10, new THREE.TorusGeometry(0.072, 0.008, 6, 24), alt, -0.06, -0.15, 0.17, a, a * 0.6); break; }
+      const cs = [col, W, alt], low = detail.low;
+      // one long knitted strip that hangs down and then lies across the lap. Along it x - y only ever grows, so that is where the stripes are measured
+      { const rows = [], turn = 0.05, n = low ? 3 : 7, e = low ? 6 : 12; rows.push([0, 0.04, 0]); rows.push([0, -0.196 + turn, 0]); for (let k = 1; k < n; k++) { const a = k / n * Math.PI / 2; rows.push([turn - Math.cos(a) * turn, -0.196 + turn - s(a) * turn, a]); } rows.push([turn, -0.196, Math.PI / 2], [0.235, -0.196, Math.PI / 2]);
+        const P = [], I = []; for (const [x, y, a] of rows) for (let k = 0; k < e; k++) { const t = k / e * Math.PI * 2, w = Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** 0.35 * 0.085, d = s(t) * 0.013; P.push(x + Math.cos(a) * d, y + s(a) * d, w); }
+        for (let j = 0; j < rows.length - 1; j++) for (let k = 0; k < e; k++) { const a = j * e + k, b = j * e + (k + 1) % e; I.push(a, a + e, b, b, a + e, b + e); } for (const j of [0, rows.length - 1]) for (let k = 1; k < e - 1; k++) I.push(j * e, j * e + (j ? k + 1 : k), j * e + (j ? k : k + 1));
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const at = Array.from({ length: 12 }, (_, k) => -0.004 + k * 0.036); part(10, pattern(g, cs[0], at.map((v, k) => [(x, y) => x - y - v, cs[(k + 1) % 3]])), col, 0, 0, 0); }
+      // a ball of wool, wound in three directions
+      const wool = [[0, 0.2, 1], [0.8, 0.6, -0.1], [-0.5, 0.8, 0.4]].map((a) => { const l = Math.hypot(...a), [u, v, w] = a.map((q) => q / l); return [(x, y, z) => 0.0055 - Math.abs(x * u + y * v + z * w), alt]; });
+      part(10, pattern(new THREE.SphereGeometry(0.077, low ? 10 : 18, low ? 7 : 12), col, low ? [] : wool, 0.016), col, -0.06, -0.15, 0.17); break; }
     case 'tea':
-      cyl(10, 0.05, 0.085, 0.018, W, 0, 0.01, 0); cyl(10, 0.087, 0.087, 0.006, col, 0, 0.019, 0); cyl(12, 0.03, 0.05, 0.075, W, 0, 0.0, 0); cyl(12, 0.0515, 0.0515, 0.014, col, 0, 0.032, 0); cyl(12, 0.044, 0.044, 0.004, '#a8683f', 0, 0.0385, 0); part(12, new THREE.TorusGeometry(0.022, 0.007, 8, 16), W, 0, 0, 0.055, 0, 0, Math.PI / 2); break;
+      cyl(10, 0.05, 0.085, 0.018, W, 0, 0.01, 0); cyl(10, 0.087, 0.087, 0.006, col, 0, 0.019, 0); part(12, pattern(new THREE.CylinderGeometry(0.05, 0.03, 0.075, 20), W, bands((x, y) => y, [0.012, 0.027], col, W)), W, 0, 0, 0); cyl(12, 0.044, 0.044, 0.004, '#a8683f', 0, 0.0385, 0); part(12, new THREE.TorusGeometry(0.022, 0.007, 8, 16), W, 0, 0, 0.055, 0, 0, Math.PI / 2); break;
     case 'fishbowl': // the fish likes to look over the rim
       part(10, new THREE.SphereGeometry(0.15, 26, 14, 0, Math.PI * 2, Math.PI * 0.27, Math.PI * 0.73), '#a9e0f2', 0, 0.15, 0); part(10, new THREE.TorusGeometry(0.113, 0.013, 8, 28), W, 0, 0.25, 0, Math.PI / 2); part(10, new THREE.CylinderGeometry(0.112, 0.112, 0.004, 26), '#5bbfe2', 0, 0.238, 0); cyl(10, 0.085, 0.09, 0.025, W, 0, 0.01, 0);
-      q(0.12, 0.085, 0.06, C.orange, 0, 0, 0, 0.028); q(0.05, 0.075, 0.018, C.orange, -0.075, 0.01, 0, 0.008); q(0.05, 0.035, 0.014, C.orange, 0, 0.052, 0, 0.006); for (const e of [-1, 1]) q(0.016, 0.022, 0.01, K, 0.038, 0.014, e * 0.029, 0.005); break;
-    case 'book': for (const e of [-1, 1]) { const b = e < 0 ? 12 : 13; box(b, 0.016, 0.23, 0.17, col, 0.012, 0, e * 0.085, 0.006); box(b, 0.014, 0.21, 0.155, W, 0, 0, e * 0.08, 0.005); for (let k = 0; k < 6; k++) box(b, 0.003, 0.007, 0.11, '#a9afc4', -0.0085, 0.075 - k * 0.028, e * 0.082, 0.001); } break;
-    case 'baguette': p(0.1, 0.72, 0.1, '#e3a04d', 0, 0.22, 0, 0.05); for (let k = 0; k < 5; k++) p(0.106, 0.026, 0.075, '#ffdf9f', 0, 0.02 + k * 0.12, 0, 0.012, 0, 0.5); p(0.14, 0.3, 0.14, W, 0, 0.02, 0, 0.04); break;
+      part(12, pattern(new THREE.SphereGeometry(1, 16, 10).scale(0.064, 0.044, 0.032), C.orange, [...bands((x) => x, [-0.008, 0.014], W, C.orange), [(x, y, z) => 0.009 - Math.hypot(x - 0.038, y - 0.011, Math.abs(z) - 0.024), K]], 0.008), C.orange, 0, 0, 0); q(0.05, 0.075, 0.018, C.orange, -0.075, 0.01, 0, 0.008); q(0.05, 0.035, 0.014, C.orange, 0, 0.052, 0, 0.006); break;
+    case 'book': for (const e of [-1, 1]) { const b = e < 0 ? 12 : 13; box(b, 0.016, 0.23, 0.17, col, 0.012, 0, e * 0.085, 0.006); box(b, 0.014, 0.21, 0.155, W, 0, 0, e * 0.08, 0.005); part(b, sheet(0.2, 0.145, W, Array.from({ length: 6 }, (_, k) => [0.0715 - k * 0.028, -0.053, 0.0785 - k * 0.028, 0.057, '#a9afc4']), -0.0073, -1), W, 0, 0, e * 0.08); } break;
+    case 'baguette': part(10, pattern(new THREE.CapsuleGeometry(0.052, 0.62, 4, 12, 8), '#e3a04d', [[(x, y, z) => { if (x < 0.01) return -1; const v = y + 0.02 + z * 0.9, k = Math.max(-2, Math.min(2, Math.round(v / 0.115))); return (1 - Math.hypot((v - k * 0.115) / 0.02, z / 0.042)) * 0.02; }, '#ffdf9f']], 0.026), W, 0, 0.22, 0); p(0.14, 0.3, 0.14, W, 0, 0.02, 0, 0.04); break;
     case 'plant': p(0.22, 0.2, 0.22, C.tomato, 0, 0.1, 0, 0.05); p(0.26, 0.06, 0.26, W, 0, 0.2, 0, 0.025); for (const [x, y, z, a] of [[0, 0.38, 0, 0], [0.05, 0.33, 0.09, 0.6], [-0.02, 0.33, -0.1, -0.6], [0.09, 0.31, -0.03, 0.2]]) p(0.085, 0.3, 0.1, '#4fbf7a', x, y, z, 0.045, a, -x * 4); break;
   }
 }
@@ -79,7 +89,7 @@ export function act(kind, { q, k, t, sit, busy, walking, T, mouth, id, yaw = 0 }
 // A trolley case, for people on their way to a plane. It rolls behind them on two wheels and leans forward until its handle is in the right hand. The front, with the pockets, faces away from them.
 const LONG = 1.1, WHEEL = 0.055, H_ = new THREE.Vector3(), plain_ = new THREE.MeshLambertMaterial({ vertexColors: true });
 export function trolley(p, col, size = 1) {
-  const m = new Model(), t = 0.64 * size, w = 0.44 * size, d = 0.26 * size, D = K, G = C.grey; m.box(d, t, w, col, -d / 2, 0.03, 0, 0.07); for (const e of [-1, 1]) { m.box(d + 0.02, t * 0.98, 0.035, W, -d / 2, 0.036, e * w * 0.3, 0.012); m.box(0.022, LONG - t + 0.02, 0.022, G, -0.045, t, e * 0.09 * size, 0.008); m.add(new THREE.CylinderGeometry(WHEEL, WHEEL, 0.05, 14), D, mat(0, 0, e * w * 0.38, 0, Math.PI / 2)); }
+  const m = new Model(), t = 0.64 * size, w = 0.44 * size, d = 0.26 * size, D = K, G = C.grey; paint(m, pattern(boxGeo(d, t, w, 0.07, 2), col, bands((x, y, z) => z, [-w * 0.3 - 0.018, -w * 0.3 + 0.018, w * 0.3 - 0.018, w * 0.3 + 0.018], W, col)), mat(-d / 2, 0.03 + t / 2, 0)); for (const e of [-1, 1]) { m.box(0.022, LONG - t + 0.02, 0.022, G, -0.045, t, e * 0.09 * size, 0.008); m.add(new THREE.CylinderGeometry(WHEEL, WHEEL, 0.05, 14), D, mat(0, 0, e * w * 0.38, 0, Math.PI / 2)); }
   m.box(0.045, 0.045, 0.24 * size, D, -0.045, LONG - 0.02, 0, 0.018); m.box(0.03, t * 0.3, w * 0.42, col === C.navy ? C.teal : D, -d - 0.004, t * 0.2, 0, 0.012); m.box(0.05, 0.05, 0.2 * size, D, -d * 0.55, t + 0.015, 0, 0.02); m.box(0.012, 0.1, 0.07, C.sun, -0.075, t + 0.02, 0.09 * size, 0.004);   // a label on a string
   const q = m.mesh(plain_); p.mesh.add(q); q.rotation.order = 'YXZ'; q.position.y = WHEEL; p.pull = q; return p;
 }

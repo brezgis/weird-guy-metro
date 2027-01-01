@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { C, mat, sign, text, basic } from './kit.js';
 import { printed } from './materials.js';
+import { paint, pattern, bands } from './paint.js';
 export const WALL = 27, STEP = { from: 0.4, run: 0.42, up: 0.3, n: 14, z0: 4.6, z1: 7.2, h: 3.05 };
 const Q = Math.PI / 2, Z = (STEP.z0 + STEP.z1) / 2, WIDE = STEP.z1 - STEP.z0, LONG = 7.5, TOP = 1.05 + STEP.n * STEP.up;
 // the hole for a wall that is drawn as a shape in (-z, y)
@@ -13,7 +14,7 @@ export function wayOut(m, til, put, d, { wall, band, a, b, trim = '#fff3e4', flo
   for (let k = 0; k < STEP.n; k++) { const x = X(STEP.from + (k + 0.5) * STEP.run), y = 1.05 + (k + 1) * STEP.up; m.box(STEP.run + 0.02, 0.62, WIDE, k % 2 ? a : b, x, y - 0.62, Z, 0.01); m.box(0.07, 0.02, WIDE - 0.05, C.sun, x - d * (STEP.run / 2 - 0.05), y - 0.004, Z, 0.005); }
   const top = STEP.from + STEP.n * STEP.run; m.box(LONG - top + 0.1, 0.3, WIDE, floor, X((top + LONG) / 2), TOP - 0.3, Z, 0.01);
   // the walls lean on nothing you can see, so they are plain boxes, cut off by the ceiling
-  for (const e of [-1, 1]) { const z = Z + e * (WIDE / 2 + 0.1), H = TOP + STEP.h + 0.6; til.add(new THREE.BoxGeometry(LONG - 0.12, H, 0.2), wall, mat(X(LONG / 2 + 0.06), H / 2 + 0.6, z)); for (const [y, h, c] of [[0.42, 0.72, trim], [0.84, 0.12, band]]) m.add(new THREE.BoxGeometry(end * l, h, 0.03), c, mat(X(bend + end / 2), 1.05 + y + (end / 2 + bend - STEP.from) * slope, z - e * 0.105, 0, 0, tilt));
+  for (const e of [-1, 1]) { const z = Z + e * (WIDE / 2 + 0.1), H = TOP + STEP.h + 0.6; til.add(new THREE.BoxGeometry(LONG - 0.12, H, 0.2), wall, mat(X(LONG / 2 + 0.06), H / 2 + 0.6, z)); paint(m, pattern(new THREE.BoxGeometry(end * l, 0.84, 0.03), trim, bands((x, y) => y, [0.3], band)), mat(X(bend + end / 2), 1.53 + (end / 2 + bend - STEP.from) * slope, z - e * 0.105, 0, 0, tilt));
     m.box(end * l, 0.09, 0.09, C.sun, X(bend + end / 2), 1.92 + (end / 2 + bend - STEP.from) * slope, z - e * 0.24, 0.03, 0, 0, tilt); for (let k = 0; k < 5; k++) m.box(0.07, 0.07, 0.2, C.sun, X(bend + 0.4 + k * 1.4), 1.9 + (bend + 0.4 + k * 1.4 - STEP.from) * slope, z - e * 0.17, 0.02); }
   const Y = 1.05 + STEP.h; m.add(new THREE.BoxGeometry(bend - 0.05, 0.2, WIDE + 0.3), '#fff3e4', mat(X(bend / 2 + 0.05), Y + 0.1, Z)); m.add(new THREE.BoxGeometry(end * l + 0.1, 0.2, WIDE + 0.3), '#fff3e4', mat(X(bend + end / 2), Y + end / 2 * slope + 0.12, Z, 0, 0, tilt));
   for (const p of [1.7, 3.6, 5.5]) { m.glow = true; m.box(0.9, 0.14, 0.5, '#fff0bf', X(p), Y + (p - bend) * slope - 0.12, Z, 0.05, 0, 0, tilt); m.glow = false; } m.lamp(0.6, 0.1, 0.9, '#fff0bf', X(0.45), Y - 0.1, Z, 0.04);

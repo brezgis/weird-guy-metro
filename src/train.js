@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { C, Model, panelGeo, boxGeo, sign, text, mat, detail, Stage, still } from './kit.js';
 import { trainMaterial, mirrorMat, glassMaterial, shared } from './materials.js';
 import { NAME } from './name.js';
+import { paint, pattern } from './paint.js';
+import { stripes } from './toys.js';
 import { Led } from './led.js';
 import { MW, MH, mapCanvas, spot } from './map.js';
 import { isBack, point, daylight, mod, AQUA, STATION_A, smooth, bend, isTeal, toMid, MARM, isPur, toPmid, GLASSY, PST } from './path.js';
@@ -28,15 +30,17 @@ function seatsFor(car) {
   for (const x of [-0.6, 0, 0.6]) out.push({ car, x, z: 1.24, yaw: -Math.PI / 2 });
   return out;
 }
+// one panel of the outside. Every line cuts its stripe in the same place, so the cutting is only done once
+const cuts = new Map(); function livery(m, key, g, at) { key += detail.low; let p = cuts.get(key); if (!p) cuts.set(key, p = pattern(g, 'shell', stripes((x, y) => y, [[1.5, 1.7]], 'shell', 'stripe'))); paint(m, p.map(([q, c]) => [q, IN[c]]), at); }
+const FLECK = new THREE.CircleGeometry(0.055, 9);
 function body(car, seats) {
   const m = new Model();
   for (const side of [-1, 1]) {
     const f = side > 0 ? 0 : Math.PI, flip = new THREE.Matrix4().makeRotationY(f), P = (z) => flip.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, z));
     const holes = [...winsOf(side), ...DOORH].map((h) => side > 0 ? h : [-h[2], h[1], -h[0], h[3], h[4]]);
-    m.add(panelGeo(-HALF, 0.72, HALF, 3.98, 0.14, holes, 0.05), IN.shell, P(1.77));
+    // the stripe is part of the paint: it goes all the way round the car, and the doors break it
+    livery(m, 'side' + side, panelGeo(-HALF, 0.72, HALF, 3.98, 0.14, holes, 0.05), P(1.77));
     m.add(panelGeo(-HALF + 0.06, 1.0, HALF - 0.06, 3.94, 0.02, holes, 0.05), IN.wall, P(1.63));
-    // the yellow stripe, broken by the doors
-    for (const [a, b] of [[-7.8, -5.36], [-3.64, 3.64], [5.36, 7.8]]) m.box(b - a, 0.2, 0.05, IN.stripe, (a + b) / 2, 1.5, side * 1.825, 0.02);
     for (const w of winsOf(side)) { m.box(w[2] - w[0] + 0.02, 0.07, 0.15, IN.trim, (w[0] + w[2]) / 2, 1.87, side * 1.685, 0.03); }
   }
   // every window has a black rubber seal inside and out, a top pane that tips open, and a little catch to open it with
@@ -46,7 +50,7 @@ function body(car, seats) {
     for (const e of W_ > 1.9 ? [-0.55, 0.55] : [0]) { m.box(0.17, 0.05, 0.07, IN.steel, x + e, 3.12, side * (GLASS - 0.075), 0.02); m.box(0.05, 0.1, 0.05, IN.steel, x + e, 3.075, side * (GLASS - 0.06), 0.015); } }
   // floor with confetti, ceiling with lamps, roof with little boxes
   m.box(HALF * 2 - 0.1, 0.12, 3.24, IN.floor, 0, FLOOR - 0.12, 0, 0.02);
-  for (let k = 0; k < 100; k++) { const x = -7.5 + ((k * 0.618) % 1) * 15, z = -1.5 + ((k * 0.377 + 0.1) % 1) * 3; m.box(0.1, 0.012, 0.1, IN.fleck[k % 3], x, FLOOR - 0.005, z, 0.002, k); }
+  if (!detail.low) for (let k = 0; k < 100; k++) { const x = -7.5 + ((k * 0.618) % 1) * 15, z = -1.5 + ((k * 0.377 + 0.1) % 1) * 3; m.add(FLECK, IN.fleck[k % 3], mat(x, FLOOR + 0.005, z, 0, -Math.PI / 2)); }
   for (const x of DOORS) for (const s of [-1, 1]) m.box(1.72, 0.035, 0.52, '#e3b84f', x, FLOOR - 0.015, s * 1.575, 0.004);
   m.box(HALF * 2 - 0.1, 0.06, 3.44, IN.wall, 0, 3.88, 0, 0.02);
   for (const s of [-1, 1]) for (const x of [-6.4, -3.84, -1.28, 1.28, 3.84, 6.4]) m.add(boxGeo(1.6, 0.07, 0.22, 0.03), '#fff6d8', mat(x, 3.85, s * 0.56), 2.2);
@@ -59,7 +63,7 @@ function body(car, seats) {
   for (const e of [-1, 1]) {
     const cab = (car === 0 && e === 1) || (car === 2 && e === -1), hole = cab ? [[-1.46, 1.9, 1.46, 3.5, 0.24]] : [[-0.36, 1.95, 0.36, 3.45, 0.14]];
     const R = new THREE.Matrix4().makeRotationY(e > 0 ? Math.PI / 2 : -Math.PI / 2), T = (d) => R.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, d));
-    m.add(panelGeo(-1.81, 0.72, 1.81, 3.98, 0.18, hole, 0.06), IN.shell, T(HALF - 0.02));
+    livery(m, 'end' + cab, panelGeo(-1.81, 0.72, 1.81, 3.98, 0.18, hole, 0.06), T(HALF - 0.02));
     m.add(panelGeo(-1.66, 1.0, 1.66, 3.94, 0.02, hole, 0.06), IN.wall, T(HALF - 0.14));
     if (cab) {
       m.box(0.34, 0.5, 3.4, IN.stripe, e * (HALF + 0.12), 0.62, 0, 0.14); m.box(0.16, 0.3, 3, C.white, e * (HALF + 0.1), 3.62, 0, 0.06);
@@ -72,7 +76,7 @@ function body(car, seats) {
   // seats: a base, a cushion, a back and a white grab knob
   seats.forEach((q, k) => {
     const col = Math.abs(Math.cos(q.yaw)) > 0.5 ? IN.seat : IN.bench, R = mat(q.x, FLOOR, q.z, -q.yaw);
-    const b = (w, h, d, c, x, y, z, r) => m.add(boxGeo(w, h, d, r * 1.35, c === col ? 3 : 1), c, R.clone().multiply(mat(x, y + h / 2, z)));
+    const b = (w, h, d, c, x, y, z, r) => m.add(boxGeo(w, h, d, r * 1.35, c === col ? (w > 0.3 ? 3 : 2) : 1), c, R.clone().multiply(mat(x, y + h / 2, z)));
     b(0.36, 0.44, 0.46, IN.base, -0.03, 0, 0, 0.05); b(0.52, 0.17, 0.53, col, 0, 0.43, 0, 0.07); b(0.13, 0.62, 0.53, col, -0.26, 0.55, 0, 0.06);
   });
   // poles and rails

@@ -1,6 +1,6 @@
 // Everything below the grass: tunnel, glass tunnel, Marmalade Square, and what is buried nearby.
 import * as THREE from 'three';
-import { C, Model, sign, text, rng, boxGeo, mat, hanger } from './kit.js';
+import { C, Model, sign, text, rng, boxGeo, softBox, mat, hanger } from './kit.js';
 import { namePlate, bench, poster, widePoster, trainBoard, OVER } from './furniture.js';
 import { wayOut, STEP } from './wayout.js';
 import { printed as basic, tunnel, room, tiles, undersea, openWater } from './materials.js';
@@ -8,6 +8,8 @@ import { frame, point, STATION_A, STATION_LEN, PORTAL_IN, PORTAL_OUT, TOTAL, AQU
 import { STATIONS } from './name.js';
 import * as T from './path.js';
 import { lift } from './lift.js';
+import { paint, pattern, bands } from './paint.js';
+import { fish, button, card, dot } from './toys.js';
 const E = 1.5; // how much deeper Marmalade Square is than its first version
 const W = 2.5, TOP = 5.0, H2 = STATION_LEN / 2 + 1;
 const TUBE = [[-W, -0.35], [W, -0.35], [W, 4.1], [1.75, TOP], [-1.75, TOP], [-W, 4.1], [-W, -0.35]];
@@ -41,14 +43,13 @@ export function underground(scene, ads, leds) {
   // a sunken teapot, a treasure chest and a traffic cone
   w.in(frame(252), 252); w.box(1.9, 1.5, 1.7, C.tomato, 0, -0.3, 5.2, 0.4); w.box(1, 0.25, 1, C.sun, 0, 1.2, 5.2, 0.1); w.box(0.3, 0.3, 0.3, C.sun, 0, 1.4, 5.2, 0.1); w.box(0.9, 0.32, 0.32, C.tomato, 1.25, 0.6, 5.2, 0.12, 0, 0, 0.7); w.box(0.2, 1, 0.25, C.tomato, -1.4, 0, 5.2, 0.08); w.box(0.6, 0.2, 0.25, C.tomato, -1.15, 0.9, 5.2, 0.08); w.box(0.6, 0.2, 0.25, C.tomato, -1.15, -0.05, 5.2, 0.08);
   w.in(frame(268), 268); w.box(1.6, 0.8, 1, C.brown, 0, -0.4, 4.4, 0.1); w.box(1.6, 0.2, 1, C.sun, 0, 0.35, 4.4, 0.08); w.box(1.7, 0.5, 1, C.brown, 0, 0.75, 4.85, 0.15, 0, -0.9);
-  w.in(frame(262), 262); w.cyl(0.6, 0.1, 1.4, C.orange, 0, -0.4, -4.6, 10); w.box(1.2, 0.12, 1.2, C.orange, 0, -0.4, -4.6, 0.04); w.cyl(0.36, 0.26, 0.3, C.white, 0, 0.3, -4.6, 10); w.in(null);
+  w.in(frame(262), 262); paint(w, pattern(new THREE.CylinderGeometry(0.1, 0.6, 1.4, 24), C.orange, bands((x, y) => y, [0, 0.3], C.white, C.orange)), mat(0, 0.3, -4.6)); w.box(1.2, 0.12, 1.2, C.orange, 0, -0.4, -4.6, 0.04); w.in(null);
   g.add(w.mesh(undersea, false, false));
   const ribs = new Model(); for (let s = AQUA[0]; s <= AQUA[1] + 0.1; s += 6.5) { ribs.in(frame(s), s); for (const e of [-1, 1]) ribs.box(0.28, 5.0, 0.24, C.sun, 0, -0.35, e * W, 0.08); ribs.box(0.28, 0.24, 2 * W + 0.2, C.sun, 0, 4.5, 0, 0.08); } ribs.in(null);
   for (const e of [-1, 1]) ribs.sweep(AQUA[0], AQUA[1], 2, [[e * W - 0.1, 0.5], [e * W - 0.1, 0.75], [e * W + 0.1, 0.75], [e * W + 0.1, 0.5]].reverse(), C.white).sweep(AQUA[0], AQUA[1], 2, [[e * W + 0.1, 0.5], [e * W + 0.1, 0.75], [e * W - 0.1, 0.75], [e * W - 0.1, 0.5]], C.white);
   g.add(ribs.mesh(room, false, false));
-  const fish = []; for (let k = 0; k < 34; k++) { const f = new Model(), c = r.pick([C.orange, C.sun, C.pink, C.tomato, C.lilac, C.white]), d = r.pick([C.white, C.navy, C.sun, C.tomato]);
-    f.box(0.7, 0.46, 0.22, c, 0, -0.23, 0, 0.1).box(0.14, 0.48, 0.24, d, 0.05, -0.24, 0, 0.05).box(0.22, 0.4, 0.1, d, -0.44, -0.2, 0, 0.04).box(0.26, 0.16, 0.08, d, 0, 0.2, 0, 0.03); for (const e of [-1, 1]) f.box(0.08, 0.08, 0.03, C.navy, 0.24, 0.02, e * 0.11, 0.01);
-    const q = f.mesh(undersea, false, false), z = r.range(0.7, 2.2); q.scale.setScalar(z); q.userData = { l: (r() < 0.5 ? -1 : 1) * (W + 1 + z * 0.4 + r() * 5.5), y: r.range(0.9, 5), v: r.range(0.5, 1.6) * (r() < 0.5 ? -1 : 1), o: r() * 50, w: r() * 6 }; g.add(q); fish.push(q); }
+  const shoal = []; for (let k = 0; k < 34; k++) { const f = new Model(), c = r.pick([C.orange, C.sun, C.pink, C.tomato, C.lilac, C.white]), d = r.pick([C.white, C.navy, C.sun, C.tomato]);
+    const q = fish(f, c, d).mesh(undersea, false, false), z = r.range(0.7, 2.2); q.scale.setScalar(z); q.userData = { l: (r() < 0.5 ? -1 : 1) * (W + 1 + z * 0.4 + r() * 5.5), y: r.range(0.9, 5), v: r.range(0.5, 1.6) * (r() < 0.5 ? -1 : 1), o: r() * 50, w: r() * 6 }; g.add(q); shoal.push(q); }
 
   // Marmalade Square
   const F = frame(STATION_A), t = new Model().in(F, 0), b = new Model().in(F, 0), HL = H2, back = 8.2 + E, hi = 6.3;
@@ -91,7 +92,7 @@ export function underground(scene, ads, leds) {
   const bone = (x, z, a) => { const B = mat(x, -17.6, z, a); e.in(B); for (let i = 0; i < 9; i++) e.box(0.5, 0.5, 0.5, C.white, i * 0.8, 0, 0, 0.12); for (let i = 1; i < 6; i++) for (const s of [-1, 1]) e.box(0.25, 0.3, 1.6 - i * 0.18, C.white, i * 0.8, 0, s * 1, 0.1); e.box(2, 0.8, 1.6, C.white, -1.4, 0, 0, 0.25); e.box(0.4, 0.2, 0.4, C.dark, -1.6, 0.68, 0.35, 0.05); e.in(null); };
   bone(-30, 58, 0.4); bone(-236, 30, 1.2); bone(150, 82, 2.6);
   g.add(e.mesh(room, false, false));
-  return { update(t) { for (const f of fish) { const d = f.userData, x = ((d.o + d.v * t) % 50 + 50) % 50; point(AQUA[0] + 1 + x, d.l, d.y + Math.sin(t * 0.8 + d.w) * 0.25, f.position); f.rotation.set(0, (d.v < 0 ? Math.PI : 0) + Math.sin(t * 5 * Math.abs(d.v) + d.w) * 0.18, 0); } } };
+  return { update(t) { for (const f of shoal) { const d = f.userData, x = ((d.o + d.v * t) % 50 + 50) % 50; point(AQUA[0] + 1 + x, d.l, d.y + Math.sin(t * 0.8 + d.w) * 0.25, f.position); f.rotation.set(0, (d.v < 0 ? Math.PI : 0) + Math.sin(t * 5 * Math.abs(d.v) + d.w) * 0.18, 0); } } };
 }
 
 // The teal half of Marmalade Square. Both tracks share one hall, and it is where the marmalade is kept.
@@ -113,7 +114,7 @@ function tealHall(g, ads, leds) {
   for (const e of [-1, 1]) { const X = e * (H2 + 0.1), end = (z0, z1, y0, y1) => b.add(new THREE.BoxGeometry(0.2, y1 - y0, z1 - z0), C.orange, mat(X, (y0 + y1) / 2, (z0 + z1) / 2)); end(-back, -HW + 0.04, -1.2, hi); end(HW - 0.04, back, -1.2, hi); end(-HW, HW, UP - 0.04, hi); for (const k of [-1, 1]) { b.add(new THREE.BoxGeometry(0.2, 1.4, 0.56), C.orange, mat(X, 0.35, k * 5.74)); b.add(new THREE.ExtrudeGeometry(new THREE.Shape([[HW + 0.03, 4.26], [HW + 0.03, UP + 0.03], [HW - 0.86, UP + 0.03]].map(([a, y]) => new THREE.Vector2(a * k, y))), { depth: 0.2, bevelEnabled: false }), C.orange, mat(X - 0.1, 0, 0, Math.PI / 2)); } }
   for (let x = -20; x <= 20; x += 8) { b.box(0.6, hi + 0.35, 0.6, C.teal, x, -0.35, 0, 0.12); b.box(0.85, 0.3, 0.85, C.white, x, hi - 0.3, 0, 0.08); b.box(0.85, 0.5, 0.85, C.white, x, -0.35, 0, 0.08); }
   for (let x = -24; x <= 24; x += 4) for (const z of [-8.4, 8.4]) { b.lamp(1.8, 0.3, 0.6, '#fff4c8', x, hi - 0.62, z, 0.12); b.box(0.06, 0.4, 0.06, C.white, x, hi - 0.35, z, 0.01); }
-  const jar = (x, z, s, c) => { b.box(1.5 * s, 1.7 * s, 1.5 * s, c, x, 1.05, z, 0.3 * s); b.box(1.2 * s, 0.24 * s, 1.2 * s, C.white, x, 1.05 + 1.66 * s, z, 0.06); b.box(1.42 * s, 0.32 * s, 1.42 * s, C.tomato, x, 1.05 + 1.85 * s, z, 0.1); b.box(1.0 * s, 0.62 * s, 0.06, C.white, x, 1.05 + 0.5 * s, z - 0.75 * s, 0.03); b.box(0.36 * s, 0.36 * s, 0.05, C.orange, x, 1.05 + 0.63 * s, z - 0.79 * s, 0.12); };
+  const jar = (x, z, s, c) => { b.add(softBox(1.5 * s, 1.7 * s, 1.5 * s, 0.3 * s, 2), c, mat(x, 1.05 + 0.85 * s, z)); card(b, 0.9 * s, 0.66 * s, 0.1 * s, C.white, mat(x, 1.05 + 0.81 * s, z - 0.75 * s - 0.006, Math.PI)); dot(b, 0.2 * s, C.orange, mat(x, 1.05 + 0.81 * s, z - 0.75 * s - 0.012, Math.PI)); b.box(1.2 * s, 0.24 * s, 1.2 * s, C.white, x, 1.05 + 1.66 * s, z, 0.06); b.box(1.42 * s, 0.32 * s, 1.42 * s, C.tomato, x, 1.05 + 1.85 * s, z, 0.1); };
   for (const [st, s] of [[8, T.MARM_S], [10, T.MARM_N]]) { const P = frame(s), put = hanger(g, P), bk = back - 3.5; b.in(P, 0);
     for (const x of [-9, 13]) bench(b, x, 6.4, C.teal);
     if (st === 8) { jar(-18.9, 6.1, 1.12, '#ff9a2e'); jar(-17, 5.8, 0.86, '#ffb84a'); jar(-17.1, 6.7, 0.5, '#f4783a'); }
@@ -136,8 +137,8 @@ function buttonHall(g, ads, leds) {
   for (const e of [-1, 1]) { corners(b, C.lilac, e * H2 + (e > 0 ? 0 : -0.2)); for (const [z0, z1, y0] of [[-2.76, -W + 0.04, -1.2], [W - 0.04, back, -1.2], [-W + 0.04, W - 0.04, TOP - 0.04]]) b.add(new THREE.BoxGeometry(0.2, hi - y0, z1 - z0), C.lilac, mat(e * (H2 + 0.1), (hi + y0) / 2, (z0 + z1) / 2)); }
   for (let x = -24; x <= 24; x += 4) { b.lamp(1.8, 0.3, 0.6, '#fff4c8', x, hi - 0.62, 4.2, 0.12); b.box(0.06, 0.4, 0.06, C.white, x, hi - 0.35, 4.2, 0.01); }
   // buttons sewn on to the walls, each with four holes and a cross of thread
-  const button = (x, y, z, R, c, th) => { const f = z > 0 ? -1 : 1; b.add(new THREE.CylinderGeometry(R, R, 0.1, 28), c, mat(x, y, z, 0, Math.PI / 2)); b.add(new THREE.TorusGeometry(R * 0.9, R * 0.12, 8, 28), c, mat(x, y, z + f * 0.05)); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(R * 0.24, R * 0.24, 0.05, C.navy, x + i * R * 0.3, y + j * R * 0.3 - R * 0.12, z + f * 0.05, 0.02); for (const a of [-1, 1]) b.box(R * 0.9, R * 0.1, 0.05, th, x, y - R * 0.05, z + f * 0.09, 0.02, 0, 0, a * Math.PI / 4); };
-  const COL = [C.tomato, C.sun, C.teal, C.lilac, C.blue, C.orange, C.white]; let n = 0; for (let x = -25; x <= 25; x += 3.4) { const k = n++, on = Math.abs(x) < 9.6 && Math.abs(x) > 4.4; if (!on) button(x, 3.2 + (k % 2 || [-14, 0, 14].some((s) => Math.abs(x - s) < 3.1) ? 0.55 : -0.45), -2.72, 0.42 + (k % 3) * 0.13, COL[k % 7], COL[(k + 3) % 7]); button(x, 5.62, back - 0.06, 0.34, COL[(k + 2) % 7], COL[(k + 5) % 7]); }
+  const sewn = (x, y, z, R, c, th) => { const f = z > 0 ? -1 : 1; button(b, R, 0.1, c, mat(x, y, z, 0, f * Math.PI / 2), th); b.add(new THREE.TorusGeometry(R * 0.9, R * 0.12, 8, 28), c, mat(x, y, z + f * 0.05)); };
+  const COL = [C.tomato, C.sun, C.teal, C.lilac, C.blue, C.orange, C.white]; let n = 0; for (let x = -25; x <= 25; x += 3.4) { const k = n++, on = Math.abs(x) < 9.6 && Math.abs(x) > 4.4; if (!on) sewn(x, 3.2 + (k % 2 || [-14, 0, 14].some((s) => Math.abs(x - s) < 3.1) ? 0.55 : -0.45), -2.72, 0.42 + (k % 3) * 0.13, COL[k % 7], COL[(k + 3) % 7]); sewn(x, 5.62, back - 0.06, 0.34, COL[(k + 2) % 7], COL[(k + 5) % 7]); }
   for (const x of [-9, 13]) bench(b, x, 6.4, C.teal);
   // a spool of thread and a pincushion stand where the other stations have their kettle and their pickles
   b.cyl(0.95, 0.95, 0.25, C.wood, -18.8, 1.05, 6, 24); b.cyl(0.7, 0.7, 1.5, C.tomato, -18.8, 1.3, 6, 24); for (let y = 1.4; y < 2.75; y += 0.17) b.add(new THREE.TorusGeometry(0.71, 0.05, 6, 24), '#d63f2b', mat(-18.8, y, 6, 0, Math.PI / 2)); b.cyl(0.95, 0.95, 0.25, C.wood, -18.8, 2.8, 6, 24);

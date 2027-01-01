@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { C, Model, mat, boxGeo } from './kit.js';
 import { CAST, Person, stranger } from './people.js';
 import { NAME } from './name.js';
+import { shared } from './materials.js';
 const R = Math.random, pick = (l) => l[R() * l.length | 0], shuffle = (l) => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = R() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
 const who = (id, over = {}) => ({ who: { ...CAST.find((c) => c.id === id), prop: null, ...over } });
 
@@ -60,6 +61,8 @@ export class Studio {
     this.r = renderer; this.shots = new Map(); this.cache = new Map(); this.rider = 0; const s = this.scene = new THREE.Scene(); s.add(new THREE.HemisphereLight('#ffffff', '#ead9c8', 2.3)); const l = new THREE.DirectionalLight('#fff3dc', 1.9); l.position.set(2.5, 4, 5); s.add(l); this.cam = new THREE.PerspectiveCamera(22, 1, 0.1, 50); this.rt = new THREE.WebGLRenderTarget(512, 512, { samples: 4, type: THREE.HalfFloatType });
     this.lut = Uint8Array.from({ length: 4097 }, (_, i) => { const v = i / 4096; return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)); });
   }
+  // the graphics card can already get ready for both kinds of picture while the city is being built
+  warm() { const { r, scene, cam } = this, l = [new Person(CAST[0], { lazy: true }).mesh, new THREE.Mesh(boxGeo(1, 1, 1), new THREE.MeshLambertMaterial({ vertexColors: true }))]; l[0].geometry = l[1].geometry; l[0].receiveShadow = false; scene.add(...l); r.setRenderTarget(this.rt); r.compile(scene, cam); r.setRenderTarget(null); this.kept = l; scene.remove(...l); }
   // a cut-out picture of a passenger from the chest up, or of a product
   shoot(key, art) {
     if (this.shots.has(key)) return this.shots.get(key); const { r, scene, cam } = this; let o;
@@ -139,14 +142,17 @@ function draw(g, w, h, a, s, s2) {
 // ── where they hang ──
 // every car card belongs to a car, and platform posters scroll to a new ad every so often
 export class Hoardings {
-  constructor(renderer) { this.studio = new Studio(renderer); this.boards = []; this.jobs = []; }
-  // cards are pasted up one per frame, so nothing stutters while you ride
-  hangTrain(t, now) { const buy = R() < 0.75 ? R() * 3 | 0 : -1, seen = []; t.cars.forEach((k, c) => { const hand = this.studio.deal(k.cards.length, c === buy, seen); let v = 0; k.cards.forEach((m, i) => { const ad = hand[i]; if (c !== buy) seen.push(ad); const n = c === buy ? v++ % ad.heads.length : undefined, job = () => { m.material.map = this.studio.print(ad, m.userData.w, m.userData.h, n); }; now ? job() : this.jobs.push(job); }); k.ads = hand.map((a) => a.id); }); }
+  constructor(renderer) { this.studio = new Studio(renderer); this.studio.warm(); this.boards = []; this.jobs = new Map(); this.tick = this.nap = 0; }
+  // Cards are pasted up one at a time, so nothing stutters while you ride. The ones closest to you go first, and the ones far away wait until you come by
+  hangTrain(t) { const buy = R() < 0.75 ? R() * 3 | 0 : -1, seen = []; t.cars.forEach((k, c) => { const hand = this.studio.deal(k.cards.length, c === buy, seen); let v = 0; k.cards.forEach((m, i) => { const ad = hand[i]; if (c !== buy) seen.push(ad); const n = c === buy ? v++ % ad.heads.length : undefined, job = () => { m.material.map = this.studio.print(ad, m.userData.w, m.userData.h, n); }; job.at = k.matrix; this.jobs.set(m, job); }); k.ads = hand.map((a) => a.id); }); }
   board(w, h, make) { // two ads share one texture, and the window onto it slides
-    const cv = document.createElement('canvas'); cv.width = Math.round(w * 340); cv.height = Math.round(h * 340) * 2; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.y = 0.5; t.wrapT = THREE.RepeatWrapping; const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), make(t)), b = { cv, t, w, h, mesh, due: 5 + R() * 14, slide: -1 }; b.now = this.next(b); b.then = this.next(b); { const g = cv.getContext('2d'); g.fillStyle = '#2b3a6a'; g.fillRect(0, 0, cv.width, cv.height); } this.jobs.push(() => this.paint(b)); this.boards.push(b); return mesh; }
+    const cv = document.createElement('canvas'); cv.width = Math.round(w * 340); cv.height = Math.round(h * 340) * 2; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.y = 0.5; t.wrapT = THREE.RepeatWrapping; const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), make(t)), b = { cv, t, w, h, mesh, due: 5 + R() * 14, slide: -1 }; b.now = this.next(b); b.then = this.next(b); { const g = cv.getContext('2d'); g.fillStyle = '#2b3a6a'; g.fillRect(0, 0, cv.width, cv.height); } const job = () => this.paint(b); job.at = mesh.matrixWorld; this.jobs.set(mesh, job); this.boards.push(b); return mesh; }
   next(b) { const up = this.boards.flatMap((q) => [q.now, q.then]).concat(b.now); const l = ADS.filter((a) => !up.includes(a)); return pick(l.length ? l : ADS.filter((a) => a !== b.now && a !== b.then)); }
   paint(b) { const g = b.cv.getContext('2d'), H = b.cv.height / 2; [b.now, b.then].forEach((a, i) => { const im = (i ? null : b.kept) || this.studio.print(a, b.w, b.h).image; if (i) b.kept = im; g.drawImage(im, 0, i * H, b.cv.width, H); }); b.t.offset.y = 0.5; b.t.needsUpdate = true; }
   // everything on the list at once, for still pictures
-  flush() { while (this.jobs.length) this.jobs.shift()(); }
-  update(dt) { if ((this.tick = (this.tick || 0) + 1) % 2) this.jobs.shift()?.(); for (const b of this.boards) { if (b.slide >= 0) { b.slide = Math.min(1, b.slide + dt / 1.3); const u = b.slide * b.slide * (3 - 2 * b.slide); b.t.offset.y = 0.5 - u * 0.5; if (b.slide === 1) { b.slide = -1; b.now = b.then; b.then = this.next(b); this.paint(b); b.due = 12 + R() * 10; } } else if ((b.due -= dt) < 0) b.slide = 0; } }
+  flush() { for (const [m, job] of this.jobs) { this.jobs.delete(m); job(); } }
+  far(at) { const e = at.elements, y = shared.uEye.value; return Math.hypot(e[12] - y.x, e[13] - y.y, e[14] - y.z); }
+  // one job every other frame, or as many as fit when it is right in front of you
+  work() { if (this.tick < this.nap) return; const t = performance.now(); do { let best = null, d = 260; this.jobs.forEach((job, m) => { const q = this.far(job.at); if (q < d) { d = q; best = m; } }); if (!best) this.nap = this.tick + 15; if (!best || (d > 14 && this.tick % 2)) return; const job = this.jobs.get(best); this.jobs.delete(best); job(); if (d > 14) return; } while (performance.now() - t < 6); }
+  update(dt) { if (++this.tick === 1) for (const b of this.boards) b.mesh.updateWorldMatrix(true, false); else if (this.jobs.size) this.work(); for (const b of this.boards) { if (this.far(b.mesh.matrixWorld) > 160 || this.jobs.has(b.mesh)) continue; if (b.slide >= 0) { b.slide = Math.min(1, b.slide + dt / 1.3); const u = b.slide * b.slide * (3 - 2 * b.slide); b.t.offset.y = 0.5 - u * 0.5; if (b.slide === 1) { b.slide = -1; b.now = b.then; b.then = this.next(b); this.paint(b); b.due = 12 + R() * 10; } } else if ((b.due -= dt) < 0) b.slide = 0; } }
 }

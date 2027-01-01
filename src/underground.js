@@ -1,14 +1,15 @@
 // Everything below the grass: tunnel, glass tunnel, Marmalade Square, and what is buried nearby.
 import * as THREE from 'three';
-import { C, Model, sign, text, rng, boxGeo, mat, panelGeo } from './kit.js';
-import { tunnel, room, tiles, undersea, shared } from './materials.js';
+import { C, Model, sign, text, rng, boxGeo, mat, hanger } from './kit.js';
+import { namePlate, bench, poster, widePoster, trainBoard, OVER } from './furniture.js';
+import { wayOut, STEP } from './wayout.js';
+import { printed as basic, tunnel, room, tiles, undersea, openWater } from './materials.js';
 import { frame, point, STATION_A, STATION_LEN, PORTAL_IN, PORTAL_OUT, TOTAL, AQUA } from './path.js';
-import { NAME, STATIONS } from './name.js';
+import { STATIONS } from './name.js';
 import * as T from './path.js';
 import { lift } from './lift.js';
 const E = 1.5; // how much deeper Marmalade Square is than its first version
 const W = 2.5, TOP = 5.0, H2 = STATION_LEN / 2 + 1;
-const basic = (map) => new THREE.MeshBasicMaterial({ map });
 const TUBE = [[-W, -0.35], [W, -0.35], [W, 4.1], [1.75, TOP], [-1.75, TOP], [-W, 4.1], [-W, -0.35]];
 // the tube has cut corners and the holes it meets are square, so these fill the gap
 const corners = (m, c, x) => { for (const e of [-1, 1]) m.add(new THREE.ExtrudeGeometry(new THREE.Shape([[W + 0.03, 4.06], [W + 0.03, TOP + 0.03], [1.68, TOP + 0.03]].map(([a, y]) => new THREE.Vector2(a * e, y))), { depth: 0.2, bevelEnabled: false }), c, mat(x, 0, 0, Math.PI / 2)); };
@@ -31,8 +32,7 @@ export function underground(scene, ads, leds) {
 
   // the glass tunnel
   const w = new Model();
-  w.sweep(AQUA[0], AQUA[1], 2, [[W + 9, -0.4], [W + 9, 9]], '#2f9fd6'); w.sweep(AQUA[0], AQUA[1], 2, [[-W - 9, 9], [-W - 9, -0.4]], '#2f9fd6');
-  w.sweep(AQUA[0], AQUA[1], 2, [[W + 9, 7.5], [-W - 9, 7.5]], '#58c8ea');
+  const blue = new Model(); for (const p of [[[W + 9, -0.4], [W + 9, 7.5]], [[-W - 9, 7.5], [-W - 9, -0.4]], [[W + 9, 7.5], [-W - 9, 7.5]]]) blue.sweep(AQUA[0], AQUA[1], 2, p, '#fff'); g.add(blue.mesh(openWater, false, false));
   for (const e of [-1, 1]) { const f = [[W, -0.4], [W + 9, -0.4]]; w.sweep(AQUA[0], AQUA[1], 2, e > 0 ? f : f.map((p) => [-p[0], p[1]]).reverse(), '#ffd98c'); }
   const r = rng(12);
   for (const [s, face] of [[AQUA[0], 1], [AQUA[1], -1]]) { w.in(frame(s), s); for (const e of [-1, 1]) w.box(0.3, 9, 9, '#8b82bd', -face * 0.15, -0.4, e * (W + 4.5), 0.02); w.box(0.3, 4, 2 * W, '#8b82bd', -face * 0.15, TOP, 0, 0.02); corners(w, '#8b82bd', face > 0 ? -0.25 : 0.05); w.in(null); }
@@ -60,31 +60,27 @@ export function underground(scene, ads, leds) {
   g.add(t.mesh(tiles, false, false)); b.in(F, 0);
   for (const e of [-1, 1]) corners(b, C.sun, e * HL + (e > 0 ? 0 : -0.2));
   // the end walls, built around the tunnel mouth
-  for (const e of [-1, 1]) for (const [z0, z1, y0] of [[-2.76, -W + 0.04, -1.2], [W - 0.04, back, -1.2], [-W + 0.04, W - 0.04, TOP - 0.04]]) b.add(new THREE.BoxGeometry(0.2, hi - y0, z1 - z0), C.sun, mat(e * (HL + 0.1), (hi + y0) / 2, (z0 + z1) / 2));
+  for (const e of [-1, 1]) for (const [z0, z1, y0, y1 = hi] of [[-2.76, -W + 0.04, -1.2], ...(e > 0 ? [[W - 0.04, STEP.z0, -1.2], [STEP.z1, back, -1.2], [STEP.z0, STEP.z1, 1.05 + STEP.h], [STEP.z0, STEP.z1, -1.2, 1.04]] : [[W - 0.04, back, -1.2]]), [-W + 0.04, W - 0.04, TOP - 0.04]]) b.add(new THREE.BoxGeometry(0.2, y1 - y0, z1 - z0), C.sun, mat(e * (HL + 0.1), (y1 + y0) / 2, (z0 + z1) / 2));
   for (let x = -20; x <= 12; x += 8) { b.box(0.7, hi - 1.05, 0.7, C.teal, x, 1.05, 5.1, 0.12); b.box(0.95, 0.35, 0.95, C.white, x, 1.05, 5.1, 0.08); b.box(0.95, 0.35, 0.95, C.white, x, hi - 0.35, 5.1, 0.08); }
   for (let x = -20; x <= 24; x += 4) for (const z of [3.4, 7.4]) { b.lamp(1.8, 0.3, 0.6, '#fff4c8', x, hi - 0.62, z, 0.12); b.box(0.06, 0.4, 0.06, C.white, x, hi - 0.35, z, 0.01); }
-  const bench = (md, x, z, c) => { md.box(2.4, 0.16, 0.6, c, x, 1.48, z, 0.06); md.box(2.4, 0.5, 0.14, c, x, 1.72, z + 0.28, 0.05); for (const e of [-0.9, 0.9]) md.box(0.16, 0.44, 0.5, C.navy, x + e, 1.05, z, 0.04); };
   bench(b, -16, 7.3 + E, C.teal); bench(b, 0, 7.3 + E, C.teal); bench(b, 16, 7.3 + E, C.teal);
   b.box(1.5, 2.2, 0.9, C.tomato, -4, 1.05, 7.6 + E, 0.12); b.box(1.1, 1.3, 0.1, '#ffd7c2', -4.1, 1.75, 7.14 + E, 0.04); for (let i = 0; i < 9; i++) b.box(0.24, 0.3, 0.06, C.sun && [C.sun, C.teal, C.pink, C.blue, C.orange][i % 5], -4.45 + (i % 3) * 0.35, 1.82 + (i / 3 | 0) * 0.42, 7.08 + E, 0.05);
   b.box(0.9, 0.9, 0.9, C.white, 10, 1.05, 7.2 + E, 0.15); for (const [dx, h, c] of [[0, 1.5, C.teal], [0.35, 1, '#4fbf7a'], [-0.35, 1.2, '#4fbf7a']]) b.box(0.45, h, 0.45, c, 10 + dx, 1.9, 7.2 + E, 0.18);
-  // stairs up to a street that is not finished yet
-  for (let k = 0; k < 14; k++) b.box(0.42, 0.3 * (k + 1), 2.4, k % 2 ? C.lilac : '#a184dc', 17.2 + k * 0.42, 1.05, 5.9, 0.03);
   g.add(b.mesh(room, false, false));
   const b2 = new Model().in(F, 0);
-  const put = (sg, x, y, z, ry) => { sg.applyMatrix4(mat(x, y, z, ry)); sg.applyMatrix4(F); g.add(sg); };
-  const nameSign = (wd, h) => sign(wd, h, (q, W2, H) => { q.fillStyle = C.navy; q.fillRect(0, 0, W2, H); q.fillStyle = C.tomato; q.fillRect(0, H * 0.84, W2, H * 0.16); text(q, STATIONS.a, W2 / 2, H * 0.44, H * 0.46, C.white, { max: W2 * 0.92 }); }, basic, 200);
-  const plate = (x, y, z) => b2.box(4.32, 0.97, 0.14, C.white, x, y - 0.485, z, 0.045);
-  for (const x of [-16, 0, 10.6]) { plate(x, 3, back - 0.09); put(nameSign(4.2, 0.85), x, 3.0, back - 0.172, Math.PI); } for (const x of [-14, 0, 14]) { plate(x, 3.1, -2.67); put(nameSign(4.2, 0.85), x, 3.1, -2.588, 0); }
+  const put = hanger(g, F);
+  { const w = new Model().in(F, 0); wayOut(b2, w, put, 1, { wall: C.orange, band: C.lilac, a: C.lilac, b: '#a184dc', trim: C.white, floor: '#ffe2b0' }); g.add(w.mesh(tiles, false, false)); }
+  for (const x of [-16, 0, 10.6]) namePlate(b2, put, STATIONS.a, C.tomato, x, 3, back); for (const x of [-14, 0, 14]) namePlate(b2, put, STATIONS.a, C.tomato, x, 3.1, -2.76, 1);
   // arrival boards hang over the platform and face both ways
-  for (const x of [-10, 10]) { b2.box(0.16, 0.42, 2.06, '#23232f', x, 3.99, 3.7, 0.05); for (const e of [-0.8, 0.8]) b2.box(0.05, hi - 4.38, 0.05, C.white, x, 4.38, 3.7 + e, 0.01); for (const e of [-1, 1]) put(led.mesh(1.92), x + e * 0.092, 4.2, 3.7, e * Math.PI / 2); }
-  for (const x of [-11.6, -8.2, 3.2, 14.2]) { b2.box(1.66, 2.16, 0.06, C.white, x, 1.87, back - 0.04, 0.03); put(ads.board(1.5, 2, basic), x, 2.95, back - 0.085, Math.PI); }
-  for (const x of [-7, 7]) { b2.box(3.96, 1.76, 0.06, C.white, x, 2.12, -2.73, 0.03); put(ads.board(3.8, 1.6, basic), x, 3, -2.685, 0); }
+  for (const x of [-10, 10]) trainBoard(b2, put, led, x, () => hi);
+  for (const x of [-11.6, -8.2, 3.2, 14.2]) poster(b2, put, ads, x, OVER, back);
+  for (const x of [-7, 7]) widePoster(b2, put, ads, x, 3, -2.76);
 
   // the stairs down to the teal line, in their own tiled passage
   { const s2 = new Model().in(F, 0), k2 = new Model().in(F, 0), x = 6.6, n = 16, run = 6.4 / n, up = 2.6 / n; for (let k = 0; k < n; k++) { const z = back + (k + 0.5) * run, y = 1.05 - k * up; k2.box(3.3, 0.5, run + 0.02, k % 2 ? '#ffd9a0' : '#fff0d2', x, y - up - 0.38, z, 0.02); k2.box(3.3, 0.03, 0.09, C.sun, x, y - up + 0.105, z + run / 2 - 0.05, 0.005); }
-    for (const q of [-1, 1]) { s2.add(new THREE.BoxGeometry(0.2, 7.4, 6.42), C.sun, mat(x + q * 1.75, 0.9, back + 3.2)); const l = Math.hypot(6.4, 2.6); k2.add(boxGeo(0.1, 0.12, l, 0.04), C.white, mat(x + q * 1.58, 0.75, back + 3.2, 0, Math.atan2(2.6, 6.4))); }
-    k2.add(new THREE.BoxGeometry(3.5, 0.2, 7.1), '#fff0d2', mat(x, 3.0, back + 3.2, 0, Math.atan2(2.6, 6.4))); for (const u of [0.25, 0.75]) k2.lamp(1.5, 0.12, 0.5, '#fff4c8', x, 4.2 - 2.6 * u - 0.32, back + 6.4 * u, 0.05);
-    g.add(s2.mesh(tiles, false, false)); g.add(k2.mesh(room, false, false)); b2.in(F, 0); b2.box(3.7, 0.86, 0.16, C.white, x, 4.24, back - 0.1, 0.05);
+    for (const q of [-1, 1]) { const w = new THREE.BoxGeometry(0.2, 7.4, 6.294), from = s2.a.length; s2.add(w, C.sun, mat(x + q * 1.75, 0.9, back + 3.15)); for (let k = 0; k < w.attributes.position.count; k++) s2.a[from + k * 2] += w.attributes.position.getZ(k); const l = Math.hypot(6.4, 2.6); k2.add(boxGeo(0.1, 0.12, l, 0.04), C.white, mat(x + q * 1.58, 0.75, back + 3.2, 0, Math.atan2(2.6, 6.4))); }
+    k2.add(new THREE.BoxGeometry(3.5, 0.2, 6.96), '#fff0d2', mat(x, 3.026, back + 3.135, 0, Math.atan2(2.6, 6.4))); for (const u of [0.25, 0.75]) k2.lamp(1.5, 0.12, 0.5, '#fff4c8', x, 4.2 - 2.6 * u - 0.32, back + 6.4 * u, 0.05);
+    g.add(s2.mesh(tiles, false, false)); g.add(k2.mesh(room, false, false)); b2.in(F, 0); b2.box(3.7, 0.86, 0.16, C.white, x, 4.24, back - 0.1, 0.05); for (const e of [-1, 1]) b2.box(0.24, 3.24, 0.16, C.white, x + e * 1.73, 1.05, back - 0.06, 0.04);
     put(sign(3.5, 0.74, (q, w, h) => { q.fillStyle = C.teal; q.fillRect(0, 0, w, h); text(q, 'Teal line', w / 2, 0.27, 0.36, C.white); text(q, 'Down to Button Market and Mitten Mountain', w / 2, 0.58, 0.17, C.white, { weight: 600, max: w * 0.95 }); }, basic, 200), x, 4.67, back - 0.19, Math.PI); g.add(b2.mesh(room, false, false)); }
 
   tealHall(g, ads, leds); buttonHall(g, ads, leds);
@@ -112,27 +108,27 @@ function tealHall(g, ads, leds) {
   W_(-H2, H2, 1, 0, hi, '#ffb02e'); W_(-H2, GAP[0], -1, 0, hi, '#ffb02e'); W_(GAP[1], H2, -1, 0, hi, '#ffb02e'); W_(...GAP, -1, 4.2, hi, '#ffb02e');
   for (const [y0, y1, c] of [[1.0, 1.85, C.white], [4.7, 5.1, C.orange]]) { W_(-H2, H2, 1, y0, y1, c, 0.02); if (y0 > 2) W_(-H2, H2, -1, y0, y1, c, 0.02); else { W_(-H2, GAP[0], -1, y0, y1, c, 0.02); W_(GAP[1], H2, -1, y0, y1, c, 0.02); } }
   fl(-5.46, -0.35, 5.46, -0.35, '#77747a'); fl(5.46, -0.35, 5.46, 1.05, '#9a969c'); fl(-5.46, 1.05, -5.46, -0.35, '#9a969c'); fl(5.46, 1.05, back, 1.05, '#ffe2b0'); fl(-back, 1.05, -5.46, 1.05, '#ffe2b0'); fl(5.48, 1.06, 5.91, 1.06, C.sun); fl(-5.91, 1.06, -5.48, 1.06, C.sun); fl(back, hi, -back, hi, '#fff0d2');
+  for (let k = 0; k < t.a.length; k += 2) t.a[k] -= T.MARM;              // the tiles are counted from the middle of the hall: numbers in the tens of thousands are too coarse for thin grout
   g.add(t.mesh(tiles, false, false)); b.in(F, 0);
   for (const e of [-1, 1]) { const X = e * (H2 + 0.1), end = (z0, z1, y0, y1) => b.add(new THREE.BoxGeometry(0.2, y1 - y0, z1 - z0), C.orange, mat(X, (y0 + y1) / 2, (z0 + z1) / 2)); end(-back, -HW + 0.04, -1.2, hi); end(HW - 0.04, back, -1.2, hi); end(-HW, HW, UP - 0.04, hi); for (const k of [-1, 1]) { b.add(new THREE.BoxGeometry(0.2, 1.4, 0.56), C.orange, mat(X, 0.35, k * 5.74)); b.add(new THREE.ExtrudeGeometry(new THREE.Shape([[HW + 0.03, 4.26], [HW + 0.03, UP + 0.03], [HW - 0.86, UP + 0.03]].map(([a, y]) => new THREE.Vector2(a * k, y))), { depth: 0.2, bevelEnabled: false }), C.orange, mat(X - 0.1, 0, 0, Math.PI / 2)); } }
   for (let x = -20; x <= 20; x += 8) { b.box(0.6, hi + 0.35, 0.6, C.teal, x, -0.35, 0, 0.12); b.box(0.85, 0.3, 0.85, C.white, x, hi - 0.3, 0, 0.08); b.box(0.85, 0.5, 0.85, C.white, x, -0.35, 0, 0.08); }
   for (let x = -24; x <= 24; x += 4) for (const z of [-8.4, 8.4]) { b.lamp(1.8, 0.3, 0.6, '#fff4c8', x, hi - 0.62, z, 0.12); b.box(0.06, 0.4, 0.06, C.white, x, hi - 0.35, z, 0.01); }
   const jar = (x, z, s, c) => { b.box(1.5 * s, 1.7 * s, 1.5 * s, c, x, 1.05, z, 0.3 * s); b.box(1.2 * s, 0.24 * s, 1.2 * s, C.white, x, 1.05 + 1.66 * s, z, 0.06); b.box(1.42 * s, 0.32 * s, 1.42 * s, C.tomato, x, 1.05 + 1.85 * s, z, 0.1); b.box(1.0 * s, 0.62 * s, 0.06, C.white, x, 1.05 + 0.5 * s, z - 0.75 * s, 0.03); b.box(0.36 * s, 0.36 * s, 0.05, C.orange, x, 1.05 + 0.63 * s, z - 0.79 * s, 0.12); };
-  for (const [st, s] of [[8, T.MARM_S], [10, T.MARM_N]]) { const P = frame(s), put = (q, ...a) => { q.applyMatrix4(mat(...a)); q.applyMatrix4(P); g.add(q); }, bk = back - 3.5; b.in(P, 0);
-    for (const x of [-9, 13]) { b.box(2.4, 0.16, 0.6, C.teal, x, 1.48, 6.4, 0.06); b.box(2.4, 0.5, 0.14, C.teal, x, 1.72, 6.7, 0.05); for (const e of [-0.9, 0.9]) b.box(0.16, 0.44, 0.5, C.navy, x + e, 1.05, 6.4, 0.04); }
+  for (const [st, s] of [[8, T.MARM_S], [10, T.MARM_N]]) { const P = frame(s), put = hanger(g, P), bk = back - 3.5; b.in(P, 0);
+    for (const x of [-9, 13]) bench(b, x, 6.4, C.teal);
     if (st === 8) { jar(-18.9, 6.1, 1.12, '#ff9a2e'); jar(-17, 5.8, 0.86, '#ffb84a'); jar(-17.1, 6.7, 0.5, '#f4783a'); }
     else { b.box(3.4, 0.22, 2, C.white, -18, 1.05, 5.9, 0.1); for (let k = 0; k < 4; k++) { b.box(2.1, 0.34, 1.6, '#c98544', -18.2 + (k % 2) * 0.16, 1.28 + k * 0.42, 5.9, 0.15, (k % 2 - 0.5) * 0.2); b.box(1.85, 0.09, 1.4, k === 3 ? C.orange : '#ffd98a', -18.2 + (k % 2) * 0.16, 1.61 + k * 0.42, 5.9, 0.04, (k % 2 - 0.5) * 0.2); } b.box(0.5, 0.26, 0.5, '#ffe98f', -18.1, 2.95, 5.8, 0.06, 0.4); }
-    const name = () => sign(4.2, 0.85, (q, w, h) => { q.fillStyle = C.navy; q.fillRect(0, 0, w, h); q.fillStyle = C.teal; q.fillRect(0, h * 0.84, w, h * 0.16); text(q, STATIONS.a, w / 2, h * 0.44, h * 0.46, C.white, { max: w * 0.92 }); }, basic, 200);
-    for (const x of [-9, 9, 17.5]) { b.box(4.32, 0.97, 0.14, C.white, x, 2.515, bk - 0.09, 0.045); put(name(), x, 3, bk - 0.172, Math.PI); }
-    for (const x of [-13, 0, 13.8]) { b.box(1.66, 2.16, 0.06, C.white, x, 1.87, bk - 0.04, 0.03); put(ads.board(1.5, 2, basic), x, 2.95, bk - 0.085, Math.PI); }
-    for (const x of [-10, 10]) { b.box(0.16, 0.42, 2.06, '#23232f', x, 3.99, 3.7, 0.05); for (const e of [-0.8, 0.8]) b.box(0.05, hi - 4.38, 0.05, C.white, x, 4.38, 3.7 + e, 0.01); for (const e of [-1, 1]) put(leds[st].mesh(1.92), x + e * 0.092, 4.2, 3.7, e * Math.PI / 2); }
-    if (st === 10) { b.box(3.7, 0.86, 0.16, C.white, 3.4, 4.24, bk - 0.1, 0.05); put(sign(3.5, 0.74, (q, w, h) => { q.fillStyle = C.tomato; q.fillRect(0, 0, w, h); text(q, 'Red line', w / 2, 0.27, 0.36, C.white); text(q, 'Up to Upper Kettle', w / 2, 0.58, 0.19, C.white, { weight: 600 }); }, basic, 200), 3.4, 4.67, bk - 0.19, Math.PI); }
+    for (const x of [-9, 9, 17.5]) namePlate(b, put, STATIONS.a, C.teal, x, 3, bk);
+    for (const x of [-13, 0, 13.25]) poster(b, put, ads, x, OVER, bk);
+    for (const x of [-10, 10]) trainBoard(b, put, leds[st], x, () => hi);
+    if (st === 10) { b.box(3.7, 0.86, 0.16, C.white, 3.4, 4.24, bk - 0.1, 0.05); for (const e of [-1, 1]) b.box(0.24, 3.24, 0.16, C.white, 3.4 + e * 1.73, 1.05, bk - 0.06, 0.04); put(sign(3.5, 0.74, (q, w, h) => { q.fillStyle = C.tomato; q.fillRect(0, 0, w, h); text(q, 'Red line', w / 2, 0.27, 0.36, C.white); text(q, 'Up to Upper Kettle', w / 2, 0.58, 0.19, C.white, { weight: 600 }); }, basic, 200), 3.4, 4.67, bk - 0.19, Math.PI); }
     lift(b, put, basic, st); }
   b.in(null); g.add(b.mesh(room, false, false));
 }
 
 // The red platform at Button Market. It lies right under the yellow one, and the walls are done up with buttons.
 function buttonHall(g, ads, leds) {
-  const s0 = T.BUTTON_R, F = frame(s0), t = new Model(), b = new Model(), back = 7.4, hi = 6.3, PINK = '#ff9db3', put = (q, ...a) => { q.applyMatrix4(mat(...a)); q.applyMatrix4(F); g.add(q); };
+  const s0 = T.BUTTON_R, F = frame(s0), t = new Model(), b = new Model(), back = 7.4, hi = 6.3, PINK = '#ff9db3', put = hanger(g, F);
   const wall = (l, y0, y1, c, in_ = 0) => t.sweep(s0 - H2, s0 + H2, 2, l > 0 ? [[l - in_, y0], [l - in_, y1]] : [[l + in_, y1], [l + in_, y0]], c), floor = (l0, y0, l1, y1, c) => b.sweep(s0 - H2, s0 + H2, 2, [[l0, y0], [l1, y1]], c);
   wall(back, 0, hi, PINK); wall(-2.76, -0.35, hi, PINK); for (const [y0, y1, c] of [[1.0, 1.85, C.white], [4.7, 5.1, C.teal]]) { wall(back, y0, y1, c, 0.02); wall(-2.76, y0, y1, c, 0.02); }
   floor(-2.76, -0.35, 1.96, -0.35, '#77747a'); floor(1.96, -0.35, 1.96, 1.05, '#9a969c'); floor(1.96, 1.05, back, 1.05, '#ffe3ea'); floor(1.98, 1.06, 2.41, 1.06, C.sun); floor(back, hi, -2.76, hi, '#fff6ee');
@@ -141,14 +137,13 @@ function buttonHall(g, ads, leds) {
   for (let x = -24; x <= 24; x += 4) { b.lamp(1.8, 0.3, 0.6, '#fff4c8', x, hi - 0.62, 4.2, 0.12); b.box(0.06, 0.4, 0.06, C.white, x, hi - 0.35, 4.2, 0.01); }
   // buttons sewn on to the walls, each with four holes and a cross of thread
   const button = (x, y, z, R, c, th) => { const f = z > 0 ? -1 : 1; b.add(new THREE.CylinderGeometry(R, R, 0.1, 28), c, mat(x, y, z, 0, Math.PI / 2)); b.add(new THREE.TorusGeometry(R * 0.9, R * 0.12, 8, 28), c, mat(x, y, z + f * 0.05)); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(R * 0.24, R * 0.24, 0.05, C.navy, x + i * R * 0.3, y + j * R * 0.3 - R * 0.12, z + f * 0.05, 0.02); for (const a of [-1, 1]) b.box(R * 0.9, R * 0.1, 0.05, th, x, y - R * 0.05, z + f * 0.09, 0.02, 0, 0, a * Math.PI / 4); };
-  const COL = [C.tomato, C.sun, C.teal, C.lilac, C.blue, C.orange, C.white]; let n = 0; for (let x = -25; x <= 25; x += 3.4) { const k = n++, on = Math.abs(x) < 9.6 && Math.abs(x) > 4.4; if (!on) button(x, 3.2 + (k % 2 ? 0.55 : -0.45), -2.72, 0.42 + (k % 3) * 0.13, COL[k % 7], COL[(k + 3) % 7]); button(x, 5.62, back - 0.06, 0.34, COL[(k + 2) % 7], COL[(k + 5) % 7]); }
-  for (const x of [-9, 13]) { b.box(2.4, 0.16, 0.6, C.teal, x, 1.48, 6.4, 0.06); b.box(2.4, 0.5, 0.14, C.teal, x, 1.72, 6.7, 0.05); for (const e of [-0.9, 0.9]) b.box(0.16, 0.44, 0.5, C.navy, x + e, 1.05, 6.4, 0.04); }
+  const COL = [C.tomato, C.sun, C.teal, C.lilac, C.blue, C.orange, C.white]; let n = 0; for (let x = -25; x <= 25; x += 3.4) { const k = n++, on = Math.abs(x) < 9.6 && Math.abs(x) > 4.4; if (!on) button(x, 3.2 + (k % 2 || [-14, 0, 14].some((s) => Math.abs(x - s) < 3.1) ? 0.55 : -0.45), -2.72, 0.42 + (k % 3) * 0.13, COL[k % 7], COL[(k + 3) % 7]); button(x, 5.62, back - 0.06, 0.34, COL[(k + 2) % 7], COL[(k + 5) % 7]); }
+  for (const x of [-9, 13]) bench(b, x, 6.4, C.teal);
   // a spool of thread and a pincushion stand where the other stations have their kettle and their pickles
   b.cyl(0.95, 0.95, 0.25, C.wood, -18.8, 1.05, 6, 24); b.cyl(0.7, 0.7, 1.5, C.tomato, -18.8, 1.3, 6, 24); for (let y = 1.4; y < 2.75; y += 0.17) b.add(new THREE.TorusGeometry(0.71, 0.05, 6, 24), '#d63f2b', mat(-18.8, y, 6, 0, Math.PI / 2)); b.cyl(0.95, 0.95, 0.25, C.wood, -18.8, 2.8, 6, 24);
   b.box(1.7, 1.05, 1.5, C.lilac, -16.9, 1.05, 6, 0.5); for (const [x, z, c] of [[-17.3, 5.8, C.sun], [-16.8, 6.2, C.white], [-16.5, 5.7, C.teal]]) { b.box(0.05, 0.7, 0.05, C.grey, x, 2, z, 0.01); b.box(0.2, 0.2, 0.2, c, x, 2.65, z, 0.08); }
-  const name = () => sign(4.2, 0.85, (q, w, h) => { q.fillStyle = C.navy; q.fillRect(0, 0, w, h); q.fillStyle = C.tomato; q.fillRect(0, h * 0.84, w, h * 0.16); text(q, STATIONS.e, w / 2, h * 0.44, h * 0.46, C.white, { max: w * 0.92 }); }, basic, 200);
-  for (const x of [-9, 9, 17.5]) { b.box(4.32, 0.97, 0.14, C.white, x, 2.515, back - 0.09, 0.045); put(name(), x, 3, back - 0.172, Math.PI); } for (const x of [-14, 0, 14]) { b.box(4.32, 0.97, 0.14, C.white, x, 1.915, -2.67, 0.045); put(name(), x, 2.4, -2.588, 0); }
-  for (const x of [-13, 0, 13.8]) { b.box(1.66, 2.16, 0.06, C.white, x, 1.87, back - 0.04, 0.03); put(ads.board(1.5, 2, basic), x, 2.95, back - 0.085, Math.PI); } for (const x of [-7, 7]) { b.box(3.96, 1.76, 0.06, C.white, x, 2.12, -2.73, 0.03); put(ads.board(3.8, 1.6, basic), x, 3, -2.685, 0); }
-  for (const x of [-10, 10]) { b.box(0.16, 0.42, 2.06, '#23232f', x, 3.99, 3.7, 0.05); for (const e of [-0.8, 0.8]) b.box(0.05, hi - 4.38, 0.05, C.white, x, 4.38, 3.7 + e, 0.01); for (const e of [-1, 1]) put(leds[21].mesh(1.92), x + e * 0.092, 4.2, 3.7, e * Math.PI / 2); }
+  for (const x of [-9, 9, 17.5]) namePlate(b, put, STATIONS.e, C.tomato, x, 3, back); for (const x of [-14, 0, 14]) namePlate(b, put, STATIONS.e, C.tomato, x, 2.4, -2.76, 1);
+  for (const x of [-13, 0, 13.25]) poster(b, put, ads, x, OVER, back); for (const x of [-7, 7]) widePoster(b, put, ads, x, 3, -2.76);
+  for (const x of [-10, 10]) trainBoard(b, put, leds[21], x, () => hi);
   lift(b, put, basic, 21); b.in(null); g.add(b.mesh(room, false, false));
 }

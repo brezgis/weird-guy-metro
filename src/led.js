@@ -8,15 +8,17 @@ export const columns = (str) => { const o = []; for (const ch of str) { if (ch =
 const ROWS = 11, PX = 8, WIDE = 330, GAP = 26;
 function dots(g, n, px, at) { g.fillStyle = '#120608'; g.fillRect(0, 0, n * px, ROWS * px); for (const on of [0, 1]) { g.fillStyle = on ? '#ff4128' : '#34100f'; g.beginPath(); for (let c = 0; c < n; c++) { const v = at(c); for (let r = 0; r < ROWS; r++) if ((r > 1 && r < 9 && v >> (r - 2) & 1) === on) { const x = (c + 0.5) * px, y = (r + 0.5) * px, R = px * (on ? 0.46 : 0.34); g.moveTo(x + R, y); g.arc(x, y, R, 0, 7); } } g.fill(); } }
 export class Led {
-  constructor(cols = 68) { this.cols = cols; const cv = this.cv = document.createElement('canvas'); cv.width = WIDE * PX; cv.height = ROWS * PX; const t = this.t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.x = cols / WIDE; this.mat = new THREE.MeshBasicMaterial({ map: t }); this.set(''); }
-  set(str) { if (str === this.str) return; this.str = str; this.c = columns(str); const n = this.c.length, fits = n <= this.cols; this.loop = fits ? 0 : n + GAP; const pad = fits ? (this.cols - n) >> 1 : 0; dots(this.cv.getContext('2d'), WIDE, PX, (i) => (fits ? this.c[i - pad] : this.c[i % this.loop]) || 0); this.t.needsUpdate = true; this.from = undefined; }
+  constructor(cols = 68) { this.cols = cols; const cv = this.cv = document.createElement('canvas'); this.fresh = true; const t = this.t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.x = cols / WIDE; this.mat = new THREE.MeshBasicMaterial({ map: t }); this.set(''); }
+  set(str) { if (str === this.str) return; this.str = str; this.c = columns(str); const n = this.c.length, fits = n <= this.cols; this.loop = fits ? 0 : n + GAP; this.fresh = true; this.from = undefined; }
+  // the dots are only drawn when somebody is about to see them
+  draw() { if (!this.fresh) return; this.fresh = false; if (this.cv.width !== WIDE * PX) { this.cv.width = WIDE * PX; this.cv.height = ROWS * PX; } const n = this.c.length, fits = !this.loop, pad = fits ? (this.cols - n) >> 1 : 0; dots(this.cv.getContext('2d'), WIDE, PX, (i) => (fits ? this.c[i - pad] : this.c[i % this.loop]) || 0); this.t.needsUpdate = true; }
   // it holds still for a moment, then rolls. With reduced motion it turns a page every few seconds instead.
   step(time, calm) { this.from ??= time; const u = time - this.from; if (!this.loop) return 0; return calm ? (Math.floor(u / 3.5) * (this.cols - 12)) % this.loop : Math.floor(Math.max(0, u - 1.2) * 26) % this.loop; }
   update(time, calm) { this.t.offset.x = this.step(time, calm) / WIDE; }
-  mesh(w) { return new THREE.Mesh(new THREE.PlaneGeometry(w, w / this.cols * ROWS), this.mat); }
+  mesh(w) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / this.cols * ROWS), this.mat); m.onBeforeRender = () => this.draw(); return m; }
 }
 // the same sign, for the corner of the screen
 export class ScreenLed extends Led {
   constructor(canvas, cols) { super(cols); this.view = canvas; canvas.width = cols * PX; canvas.height = ROWS * PX; }
-  update(time, calm) { const k = this.step(time, calm); if (k === this.was && this.str === this.shown) return; this.was = k; this.shown = this.str; this.view.getContext('2d').drawImage(this.cv, k * PX, 0, this.cols * PX, ROWS * PX, 0, 0, this.cols * PX, ROWS * PX); }
+  update(time, calm) { const k = this.step(time, calm); if (k === this.was && this.str === this.shown) return; this.was = k; this.shown = this.str; this.draw(); this.view.getContext('2d').drawImage(this.cv, k * PX, 0, this.cols * PX, ROWS * PX, 0, 0, this.cols * PX, ROWS * PX); }
 }

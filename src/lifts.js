@@ -3,7 +3,7 @@
 // This file knows nothing about how a lift looks. It only needs to be told which platforms are connected.
 const groups = [], of = new Map();
 export function connect(plats) { plats.forEach((p, st) => { if (!p.lift || of.has(st)) return; const g = { sts: [st, ...p.lift], open: 1, phase: 'open', t: 0, claim: null, aboard: new Map() }; groups.push(g); for (const q of g.sts) of.set(q, g); }); }
-export const groupOf = (st) => of.get(st), openness = (st) => of.get(st)?.open ?? 1;
+export const openness = (st) => of.get(st)?.open ?? 1;
 let you = null;
 // may this person step in now? Only one of them rides at a time, and they let you go first.
 export function claim(o) { const g = of.get(o.st); if (g.claim === o) return true; if (g.claim || g.phase !== 'open' || g.open < 1 || (you && g.sts.includes(you.st) && you.near)) return false; g.claim = o; return true; }

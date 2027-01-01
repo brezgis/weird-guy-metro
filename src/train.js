@@ -1,11 +1,11 @@
 // Three boxy cars. Local frame: x forward, y up from the rail, z right.
 import * as THREE from 'three';
-import { C, Model, panelGeo, boxGeo, sign, text, mat } from './kit.js';
+import { C, Model, panelGeo, boxGeo, sign, text, mat, detail, Stage, still } from './kit.js';
 import { trainMaterial, mirrorMat, glassMaterial, shared } from './materials.js';
 import { NAME } from './name.js';
 import { Led } from './led.js';
 import { MW, MH, mapCanvas, spot } from './map.js';
-import { point, at, height, daylight, mod, AQUA, STATION_A, smooth, bend, isTeal, toMid, MARM } from './path.js';
+import { isBack, point, daylight, mod, AQUA, STATION_A, smooth, bend, isTeal, toMid, MARM, isPur, toPmid, GLASSY, PST } from './path.js';
 export const SPACING = 16.6, DOORX = 4.5, FLOOR = 1.1, GLASS = 1.72;
 // the middle of each car is an open nook, with the map on one wall and a bench under a window on the other
 const HALF = 7.9, DOORS = [-DOORX, DOORX], DW = 0.84, IW = HALF - 0.17;
@@ -14,7 +14,7 @@ const DOORH = DOORS.map((x) => [x - DW, FLOOR, x + DW, 3.62, 0.12]);
 // a few real metro colours, each with one job: cream walls, teal seats, tangerine end benches, yellow for anything you hold or walk through
 const IN = { wall: '#fff3d9', trim: '#ffffff', floor: '#7f9fc6', fleck: ['#a9c1de', '#6b8bb4', '#fff3d9'], steel: '#ffc53a', seat: '#1ba098', bench: '#ff8a3c', base: '#fff8ea', door: '#ffc53a', gate: '#1ba098', desk: '#1ba098', shell: C.tomato, stripe: '#ffc53a' };
 // the same train in each line's colours
-export const LIVERY = { red: { ...IN }, teal: { ...IN, shell: '#17a398', seat: '#f0644a', gate: '#f0644a', desk: '#f0644a', bench: '#ffb23a' }, yellow: { ...IN, shell: '#ffc53a', stripe: '#fffaf0', door: '#3f7fe0', seat: '#3f7fe0', gate: '#3f7fe0', desk: '#3f7fe0' } }; const built = new Map();
+const PHALLS = Object.values(PST); export const LIVERY = { red: { ...IN }, teal: { ...IN, shell: '#17a398', seat: '#f0644a', gate: '#f0644a', desk: '#f0644a', bench: '#ffb23a' }, yellow: { ...IN, shell: '#ffc53a', stripe: '#fffaf0', door: '#3f7fe0', seat: '#3f7fe0', gate: '#3f7fe0', desk: '#3f7fe0' }, purple: { ...IN, shell: '#8f63d6', stripe: '#fffaf0', door: '#ffb23a', seat: '#ff8fb0', gate: '#ff8fb0', desk: '#ff8fb0', bench: '#ffb23a' } }; const built = new Map();
 
 function seatsFor(car) {
   const out = [], pair = (x, yaw, side) => [0.8, 1.34].forEach((z) => out.push({ car, x, z: z * side, yaw }));
@@ -29,7 +29,7 @@ function seatsFor(car) {
   return out;
 }
 function body(car, seats) {
-  const m = new Model(), zc = 1.4;
+  const m = new Model();
   for (const side of [-1, 1]) {
     const f = side > 0 ? 0 : Math.PI, flip = new THREE.Matrix4().makeRotationY(f), P = (z) => flip.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, z));
     const holes = [...winsOf(side), ...DOORH].map((h) => side > 0 ? h : [-h[2], h[1], -h[0], h[3], h[4]]);
@@ -81,6 +81,14 @@ function body(car, seats) {
   return m;
 }
 const RUBBER = '#2b2f45';
+// the leaf of a door, and the same with plain corners for trains that are far away
+function leaf() { const m = new Model(); m.add(panelGeo(-DW / 2, FLOOR - 0.04, DW / 2, 3.66, 0.05, [[-0.24, 1.85, 0.24, 3.42, 0.12]], 0.05), IN.door); for (const z of [-0.012, 0.062]) m.add(panelGeo(-0.285, 1.805, 0.285, 3.465, 0.15, [[-0.215, 1.875, 0.215, 3.395, 0.1]], 0.02), RUBBER, mat(0, 0, z - 0.01)); return m.geo(); }
+const plainly = (line, make) => { Object.assign(IN, LIVERY[line]); detail.low = true; const g = make(); detail.low = false; return g; };
+// one shape for every train of a line. FAR is where the plain shapes begin: a rounded corner is less than a tenth of a pixel there. A little farther on nobody can make out what is inside. From above you look through a longer lens, so there it is all farther away
+const once = (key, make) => { let g = built.get(key); if (!g) built.set(key, g = make()); return g; }, FAR = 90;
+let plate = null, made = 0; const SEAT = new THREE.BoxGeometry(0.55, 1.2, 0.54), UNSEEN = new THREE.MeshBasicMaterial();
+// all the panes of the doors in one go
+const instanced = (m) => { m.vertexShader = m.vertexShader.replace('modelMatrix * vec4(position', 'modelMatrix * instanceMatrix * vec4(position'); return m; };
 const blank = new THREE.DataTexture(new Uint8Array([255, 243, 217, 255]), 1, 1); blank.colorSpace = THREE.SRGBColorSpace; blank.needsUpdate = true;
 const MAPW = 1.76; let mt_ = null; const mapTex = () => { if (!mt_) { mt_ = new THREE.CanvasTexture(mapCanvas()); mt_.colorSpace = THREE.SRGBColorSpace; mt_.anisotropy = 8; } return mt_; };
 // flat sheets of glass, with the coordinates the glare needs
@@ -89,58 +97,65 @@ export class Train {
   constructor(scene, mirrorScene, refl, line = 'red') {
     Object.assign(IN, LIVERY[line]); this.line = line;
     this.s = STATION_A; this.v = 0; this.open = 0; this.seats = []; this.cars = []; this.pick = []; this.swing = 0; this.swingV = 0; this.t = 0;
-    const doorModel = new Model(); doorModel.add(panelGeo(-DW / 2, FLOOR - 0.04, DW / 2, 3.66, 0.05, [[-0.24, 1.85, 0.24, 3.42, 0.12]], 0.05), IN.door); for (const z of [-0.012, 0.062]) doorModel.add(panelGeo(-0.285, 1.805, 0.285, 3.465, 0.15, [[-0.215, 1.875, 0.215, 3.395, 0.1]], 0.02), RUBBER, mat(0, 0, z - 0.01)); const doorGeo = doorModel.geo(), doorPane = panes([[-0.24, 1.85, 0.24, 3.42]], 0.025);
-    const strapModel = new Model(); strapModel.box(0.035, 0.2, 0.05, C.white, 0, -0.2, 0, 0.01); for (const [w, h, x, y] of [[.17, .035, 0, -.235], [.17, .035, 0, -.375], [.035, .17, -.07, -.375], [.035, .17, .07, -.375]]) strapModel.box(w, h, 0.045, C.tomato, x, y, 0, 0.012); const strapGeo = strapModel.geo();
+    const doorGeo = once(line + 'door', leaf), doorPane = once('pane', () => panes([[-0.24, 1.85, 0.24, 3.42]], 0.025));
+    const strapGeo = once('strap', () => { const strapModel = new Model(); strapModel.box(0.035, 0.2, 0.05, C.white, 0, -0.2, 0, 0.01); for (const [w, h, x, y] of [[.17, .035, 0, -.235], [.17, .035, 0, -.375], [.035, .17, -.07, -.375], [.035, .17, .07, -.375]]) strapModel.box(w, h, 0.045, C.tomato, x, y, 0, 0.012); return strapModel.geo(); });
     this.led = new Led(); this.dest = new Led(112);                     // inside, and the one that tells people outside where the train ends up
     for (let c = 0; c < 3; c++) {
       const u = { uDay: { value: new THREE.Vector2() }, uS: { value: 0 }, uTun: { value: 0 }, uAqua: { value: 0 }, uTime: shared.uTime };
       const seats = seatsFor(c); this.seats.push(...seats);
-      const g = new THREE.Group(); g.matrixAutoUpdate = false; scene.add(g);
-      const mt = trainMaterial(u), key = line + c; if (!built.has(key)) built.set(key, body(c, seats).geo()); const mesh = new THREE.Mesh(built.get(key), mt); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+      // g is where the car is, and people ride in it. all is the car itself, and near is what you only see from close by
+      const g = new Stage(), all = new Stage(), near = new Stage(); g.matrixAutoUpdate = false; scene.add(g); g.add(all); all.add(near);
+      const mt = trainMaterial(u), mesh = new THREE.Mesh(once(line + c, () => body(c, seats).geo()), mt); mesh.castShadow = mesh.receiveShadow = true; all.add(still(mesh));
       const mirror = new THREE.Mesh(mesh.geometry, mirrorMat); mirror.matrixAutoUpdate = false; mirror.frustumCulled = false; mirror.visible = false; mirrorScene.add(mirror);
       const glass = [];
       for (const side of [-1, 1]) {
-        const mm = new THREE.Mesh(panes(winsOf(side), side * GLASS), glassMaterial(u, refl)); mm.renderOrder = 5; g.add(mm); glass.push(mm);
+        const mm = new THREE.Mesh(once('win' + side, () => panes(winsOf(side), side * GLASS)), glassMaterial(u, refl)); mm.renderOrder = 5; all.add(still(mm)); glass.push(mm);
       }
-      const doors = []; let doorGlass = null;
-      for (const side of [-1, 1]) for (const x of DOORS) for (const h of [-1, 1]) { const d = new THREE.Mesh(doorGeo, mt); d.castShadow = true; d.position.set(x + h * DW / 2, 0, side * 1.71 - 0.025); d.userData = { side, x, h }; g.add(d); const pane = new THREE.Mesh(doorPane, doorGlass ??= glassMaterial(u, refl)); pane.renderOrder = 5; d.add(pane); doors.push(d); }
-      const xs = [-3.3, -2.8, -2.1, -1.4, -0.45, 0.45, 1.4, 2.1, 2.8, 3.3], straps = new THREE.InstancedMesh(strapGeo, mt, xs.length * 2); straps.frustumCulled = false; g.add(straps);
+      const leaves = [-1, 1].flatMap((side) => DOORS.flatMap((x) => [-1, 1].map((h) => ({ side, x, h })))), doors = new THREE.InstancedMesh(doorGeo, mt, 8), doorGlass = new THREE.InstancedMesh(doorPane, instanced(glassMaterial(u, refl)), 8); doorGlass.instanceMatrix = doors.instanceMatrix; doors.castShadow = true; doorGlass.renderOrder = 5; for (const d of [doors, doorGlass]) { d.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2.3, 0), 6.8); all.add(still(d)); }
+      const xs = [-3.3, -2.8, -2.1, -1.4, -0.45, 0.45, 1.4, 2.1, 2.8, 3.3], straps = new THREE.InstancedMesh(strapGeo, mt, xs.length * 2); straps.frustumCulled = false; near.add(still(straps));
       const tm = (map) => trainMaterial(u, { map, vertexColors: false });
       // ad cards lean out over the windows, and bigger ones flank the doors between cars. ads.js decides what is on them.
-      const fr = new Model(), cards = [], card = (w, h, x, y, z, rx, ry) => { fr.add(boxGeo(w + 0.05, h + 0.05, 0.03, 0.012, 1), IN.trim, mat(x, y, z, ry, rx).multiply(mat(0, 0, -0.026))); const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: blank, color: '#ebe5db' })); s.userData = { w, h }; s.position.set(x, y, z); s.quaternion.setFromEuler(new THREE.Euler(rx, ry, 0)); g.add(s); cards.push(s); };
+      const fr = new Model(), cards = [], card = (w, h, x, y, z, rx, ry) => { fr.add(boxGeo(w + 0.05, h + 0.05, 0.03, 0.012, 1), IN.trim, mat(x, y, z, ry, rx).multiply(mat(0, 0, -0.026))); const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: blank, color: '#ebe5db' })); s.userData = { w, h }; s.position.set(x, y, z); s.quaternion.setFromEuler(new THREE.Euler(rx, ry, 0)); near.add(still(s)); cards.push(s); };
       for (const side of [-1, 1]) for (const [x, w] of [[-6.57, 1.84], [-2.18, 2.2], [0, 1.8], [2.18, 2.2], [6.57, 1.84]]) card(w, 0.32, x, 3.7, side * 1.555, side > 0 ? -0.28 : 0.28, side > 0 ? Math.PI : 0);
       for (const e of [-1, 1]) if (!((c === 0 && e === 1) || (c === 2 && e === -1))) for (const side of [-1, 1]) card(0.92, 1.3, e * (IW + 0.005), 2.76, side * 1.05, 0, e > 0 ? -Math.PI / 2 : Math.PI / 2);
       // the next stop board at each end
-      for (const e of [-1, 1]) { const l = this.led.mesh(1.7); l.position.set(e * (IW - 0.095), 3.72, 0); l.rotation.y = e > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(l); { const o = this.dest.mesh(2.6); o.position.set(0, 3.772, e * 1.88); if (e < 0) o.rotation.y = Math.PI; g.add(o); fr.box(2.72, 0.33, 0.05, '#23232f', 0, 3.607, e * 1.845, 0.015); if ((c === 0 && e > 0) || (c === 2 && e < 0)) { const f = this.dest.mesh(2.6); f.position.set(e * (HALF + 0.231), 3.772, 0); f.rotation.y = e * Math.PI / 2; g.add(f); fr.box(0.05, 0.33, 2.74, '#23232f', e * (HALF + 0.195), 3.607, 0, 0.015); } } fr.box(0.09, 0.33, 1.76, '#23232f', e * (IW - 0.045), 3.555, 0, 0.02); }
+      for (const e of [-1, 1]) { const l = this.led.mesh(1.7); l.position.set(e * (IW - 0.095), 3.72, 0); l.rotation.y = e > 0 ? -Math.PI / 2 : Math.PI / 2; near.add(still(l)); { const o = this.dest.mesh(2.6); o.position.set(0, 3.772, e * 1.88); if (e < 0) o.rotation.y = Math.PI; all.add(still(o)); fr.box(2.72, 0.33, 0.05, '#23232f', 0, 3.607, e * 1.845, 0.015); if ((c === 0 && e > 0) || (c === 2 && e < 0)) { const f = this.dest.mesh(2.6); f.position.set(e * (HALF + 0.231), 3.772, 0); f.rotation.y = e * Math.PI / 2; all.add(still(f)); fr.box(0.05, 0.33, 2.74, '#23232f', e * (HALF + 0.195), 3.607, 0, 0.015); } } fr.box(0.09, 0.33, 1.76, '#23232f', e * (IW - 0.045), 3.555, 0, 0.02); }
       // the map, with a light that shows where this train is
-      const map = new THREE.Mesh(new THREE.PlaneGeometry(MAPW, MAPW / MW * MH), new THREE.MeshBasicMaterial({ map: mapTex(), color: '#f3eee6' })); map.position.set(0, 2.74, -1.56); g.add(map); fr.box(MAPW + 0.1, MAPW / MW * MH + 0.1, 0.05, '#ffc53a', 0, 2.74 - MAPW / MW * MH / 2 - 0.05, -1.592, 0.02);
-      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffffff' })), rim = new THREE.Mesh(new THREE.CircleGeometry(0.044, 28), new THREE.MeshBasicMaterial({ color: '#2b3a6a' })); rim.position.z = 0.004; bead.scale.z = 0.4; bead.position.z = 0.008; const here = new THREE.Group(); here.add(rim, bead); map.add(here);
-      g.add(fr.mesh(mt, false));
-      for (const side of [-1, 1]) { const l = sign(1.9, 0.32, (q, w, h) => { text(q, NAME, w / 2, h / 2 + 0.01, 0.27, C.white, { font: 'Bungee', weight: 400 }); }, (map) => trainMaterial(u, { map, vertexColors: false, transparent: true }), 200); l.position.set(0, 1.1, side * 1.845); l.rotation.y = side > 0 ? 0 : Math.PI; g.add(l); }
-      seats.forEach((q) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.2, 0.54)); p.position.set(q.x, FLOOR + 0.62, q.z); p.visible = false; p.userData.seat = q; q.train = this; g.add(p); this.pick.push(p); });
-      this.cars.push({ map, here, cards, g, u, mesh, mirror, glass, doors, straps, xs, matrix: g.matrix });
+      const map = new THREE.Mesh(new THREE.PlaneGeometry(MAPW, MAPW / MW * MH), new THREE.MeshBasicMaterial({ map: mapTex(), color: '#f3eee6' })); map.position.set(0, 2.74, -1.56); near.add(still(map)); fr.box(MAPW + 0.1, MAPW / MW * MH + 0.1, 0.05, '#ffc53a', 0, 2.74 - MAPW / MW * MH / 2 - 0.05, -1.592, 0.02);
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffffff' })), rim = new THREE.Mesh(new THREE.CircleGeometry(0.044, 28), new THREE.MeshBasicMaterial({ color: '#2b3a6a' })); rim.position.z = 0.004; bead.scale.z = 0.4; bead.position.z = 0.008; const here = new THREE.Group(); here.add(still(rim), still(bead)); map.add(here);
+      all.add(still(fr.mesh(mt, false)));
+      plate ??= sign(1.9, 0.32, (q, w, h) => { text(q, NAME, w / 2, h / 2 + 0.01, 0.27, C.white, { font: 'Bungee', weight: 400 }); }, (map) => new THREE.MeshBasicMaterial({ map }), 200); { const pm = trainMaterial(u, { map: plate.material.map, vertexColors: false, transparent: true }); for (const side of [-1, 1]) { const l = new THREE.Mesh(plate.geometry, pm); l.position.set(0, 1.1, side * 1.845); l.rotation.y = side > 0 ? 0 : Math.PI; all.add(still(l)); } }
+      seats.forEach((q) => { const p = new THREE.Mesh(SEAT, UNSEEN); p.position.set(q.x, FLOOR + 0.62, q.z); p.visible = false; p.userData.seat = q; q.train = this; near.add(still(p)); this.pick.push(p); });
+      this.cars.push({ map, here, cards, g, all, near, u, mesh, mirror, glass, doors, leaves, straps, xs, matrix: g.matrix, fine: [mesh.geometry, doorGeo], plain: () => [once(line + c + 'plain', () => plainly(line, () => body(c, seats).geo())), once(line + 'doorplain', () => plainly(line, leaf))] });
     }
   }
   setBoard(t) { if (t === this.board) return; this.board = t; this.led.set(t); }
-  carS(c) { return mod(this.s + (1 - c) * SPACING); }
+  carS(c) { return mod(this.s + (isBack(this.s) ? c - 1 : 1 - c) * SPACING); }
   update(dt, sway) {
-    this.t += dt; const a = point(0, 0, 0), b = point(0, 0, 0), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
-    const pull = -(this.curve(this.s) * this.v * this.v) * 0.09; this.swingV += ((pull - this.swing) * 22 - this.swingV * 1.6) * dt; this.swing += this.swingV * dt;
-    const D = new THREE.Object3D();
+    this.t += dt; made = 0; const eye = shared.uEye.value, cut = shared.uCut.value.w > 0.5;
+    const pull = -(this.curve(this.s) * this.v * this.v) * 0.09 * (isBack(this.s) ? -1 : 1); this.swingV += ((pull - this.swing) * 22 - this.swingV * 1.6) * dt; this.swing += this.swingV * dt;
+    const way = isBack(this.s) ? -1 : 1;   // after turning back at the end of the line, the last car is in front
     this.cars.forEach((k, c) => {
-      const s = this.carS(c); point(s + 5.3, 0, 0, a); point(s - 5.3, 0, 0, b);
-      X.subVectors(a, b).normalize(); Z.crossVectors(X, Y).normalize(); const U = new THREE.Vector3().crossVectors(Z, X), f = this.v / 11 * sway;
+      const s = this.carS(c); point(s + 5.3 * way, 0, 0, a); point(s - 5.3 * way, 0, 0, b);
+      X.subVectors(a, b).normalize(); Z.crossVectors(X, Y).normalize(); U.crossVectors(Z, X); const f = this.v / 11 * sway;
       const roll = f * (Math.sin(this.t * 2.1 + c) * 0.006 + Math.sin(this.t * 5.3 + c * 2) * 0.0022) + this.swing * 0.06 * sway;
       Z.applyAxisAngle(X, roll); U.applyAxisAngle(X, roll);
-      const mid = a.clone().add(b).multiplyScalar(0.5); mid.y += f * Math.sin(this.t * 7.1 + c) * 0.006;
+      const mid = a.add(b).multiplyScalar(0.5); mid.y += f * Math.sin(this.t * 7.1 + c) * 0.006;
       k.g.matrix.makeBasis(X, U, Z).setPosition(mid); k.g.matrixWorldNeedsUpdate = true;
-      k.u.uDay.value.set(daylight(s + HALF), daylight(s - HALF)); k.u.uS.value = s;
-      k.u.uTun.value = isTeal(s) ? smooth(28, 34, Math.abs(toMid(s) - MARM)) : s > 700 ? 1 : smooth(24, 30, Math.abs(s - STATION_A)); k.u.uAqua.value = smooth(AQUA[0] - 5, AQUA[0] + 5, s) * (1 - smooth(AQUA[1] - 5, AQUA[1] + 5, s));
+      // main.js hides trains that are nowhere near you, and then the rest can wait
+      if (!k.g.visible) return;
+      const d = mid.distanceTo(eye) / (eye.y > 30 ? 1.7 : 1), far = d > FAR; k.near.visible = d < FAR * 1.4; if (far !== k.far && (!far || built.has(this.line + c + 'plain') || !made++)) { k.far = far; [k.mesh.geometry, k.doors.geometry] = far ? k.plain() : k.fine; }
+      // from up in the daylight nobody sees a train that is deep in a tunnel
+      k.all.visible = !(eye.y > 0 && !cut && Math.hypot(mid.x - eye.x, mid.z - eye.z) > 70 && daylight(s - 40) + daylight(s) + daylight(s + 40) === 0); if (!k.all.visible) return;
+      k.u.uDay.value.set(daylight(s + HALF * way), daylight(s - HALF * way)); k.u.uS.value = s * way;
+      const pu = isPur(s), ps = pu ? toPmid(s) : 0; k.u.uTun.value = pu ? smooth(28, 34, Math.min(...PHALLS.map((h) => Math.abs(ps - h)))) : isTeal(s) ? smooth(28, 34, Math.abs(toMid(s) - MARM)) : s > 700 ? 1 : smooth(24, 30, Math.abs(s - STATION_A)); k.u.uAqua.value = pu ? smooth(GLASSY[0] - 5, GLASSY[0] + 5, ps) * (1 - smooth(GLASSY[1] - 5, GLASSY[1] + 5, ps)) : smooth(AQUA[0] - 5, AQUA[0] + 5, s) * (1 - smooth(AQUA[1] - 5, AQUA[1] + 5, s));
+      if (this.open !== k.open || way !== k.way) { k.open = this.open; k.way = way; k.leaves.forEach((d, i) => k.doors.setMatrixAt(i, M.makeTranslation(d.x + d.h * (DW / 2 + (d.side === way ? this.open : 0) * 0.7), 0, d.side * 1.71 - 0.025))); k.doors.instanceMatrix.needsUpdate = true; }
+      if (!k.near.visible) return;
       { const [x, y] = spot(this.s); k.here.position.set((x / MW - 0.5) * MAPW, (0.5 - y / MH) * MAPW / MW * MH, 0); k.here.children[1].material.color.set(Math.sin(this.t * 5) > -0.3 ? '#ffffff' : '#ffc53a'); }
-      for (const d of k.doors) { const o = d.userData.side > 0 ? this.open : 0; d.position.x = d.userData.x + d.userData.h * (DW / 2 + o * 0.7); }
-      k.xs.forEach((x, i) => [-1, 1].forEach((side, j) => { D.position.set(x, 3.62, side * 0.66); D.rotation.set(this.swing * 1.6 + f * Math.sin(this.t * 4.2 + i * 1.7 + j) * 0.05, 0, f * Math.sin(this.t * 3.1 + i) * 0.04); D.updateMatrix(); k.straps.setMatrixAt(i * 2 + j, D.matrix); })); k.straps.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < k.xs.length; i++) for (let j = 0; j < 2; j++) { D.position.set(k.xs[i], 3.62, (j * 2 - 1) * 0.66); D.rotation.set(this.swing * 1.6 + f * Math.sin(this.t * 4.2 + i * 1.7 + j) * 0.05, 0, f * Math.sin(this.t * 3.1 + i) * 0.04); D.updateMatrix(); k.straps.setMatrixAt(i * 2 + j, D.matrix); } k.straps.instanceMatrix.needsUpdate = true;
     });
   }
   curve(s) { return bend(s); }
   place(q) { return this.cars[q.car].g.matrix; }
 }
+const a = new THREE.Vector3(), b = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(), U = new THREE.Vector3(), M = new THREE.Matrix4(), D = new THREE.Object3D();

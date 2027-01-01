@@ -1,6 +1,6 @@
 // A tiny modelling kit. Everything is chamfered boxes, extrusions and sweeps, merged with vertex colours.
 import * as THREE from 'three';
-import { point, at } from './path.js';
+import { at } from './path.js';
 
 export const C = {
   sky: '#8fd8f0', grass: '#86d06a', grass2: '#6cbf63', sand: '#ffdf9a', water: '#3fb3e3', road: '#6f7396', line: '#fff3cf',
@@ -9,6 +9,10 @@ export const C = {
 };
 export const TOYS = [C.tomato, C.sun, C.teal, C.lilac, C.pink, C.orange, C.blue, C.mint, C.white];
 
+// every window in town, as [where it is, width, height], for the people who live behind them
+export const windows = [];
+// the glass of one window. In every third one somebody lives who turns the light on and off: outside.js draws those itself, and nothing else is drawn there, so no two things ever share one place.
+let panes = 0; export function glass(B, w, h, d, col, x, y, z, e = 1) { if (B.base && (panes++ * 0.618034) % 1 < 0.34) windows.push([B.base.clone().multiply(mat(x, y + h / 2, z + e * d / 2, e > 0 ? 0 : Math.PI)), w, h, d, col === C.sun || col === '#ffe08a' ? '#4c6fb8' : col]); else B.box(w, h, d, col, x, y, z, 0.03); }
 export function rng(seed) { let a = seed >>> 0; const f = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; f.pick = (l) => l[Math.floor(f() * l.length)]; f.range = (a, b) => a + (b - a) * f(); return f; }
 
 // A box with truly round edges. n is how finely each edge is turned, and the vertices are shared, so shading is smooth.
@@ -17,8 +21,8 @@ const boxes = new Map();
 export const detail = { low: false };
 export const boxGeo = (...a) => softBox(...a).clone();
 const r4 = (v) => Math.round(v * 1e4), hard = new Map(), hardBox = (w, h, d) => { const k = r4(w) + ',' + r4(h) + ',' + r4(d); let g = hard.get(k); if (!g) hard.set(k, g = new THREE.BoxGeometry(w, h, d)); return g; };
-// the shared original, for anything that only reads it
-function softBox(w, h, d, b = 0.08, n = b >= 0.3 ? 2 : 1) {
+// the shared original, for anything that only reads it. boxGeo is a copy of your own
+export function softBox(w, h, d, b = 0.08, n = b >= 0.3 ? 2 : 1) {
   if (detail.low) { if (Math.max(w, h, d) < 0.13) return hardBox(w, h, d); n = Math.max(w, h, d) > 0.3 ? 2 : 1; } b = Math.min(b, w / 2.002, h / 2.002, d / 2.002); const key = r4(w) + ',' + r4(h) + ',' + r4(d) + ',' + r4(b) + ',' + n, old = boxes.get(key); if (old) return old;
   const H = [w / 2, h / 2, d / 2], N = 2 * n + 2, ax = H.map((q) => { const l = []; for (let k = n; k >= 0; k--) l.push(-(q - b) - b * Math.tan(k / n * Math.PI / 4)); for (let k = 0; k <= n; k++) l.push(q - b + b * Math.tan(k / n * Math.PI / 4)); return l; });
   const pos = [], nor = [], idx = [], ids = new Map();
@@ -40,65 +44,104 @@ export function roundRect(p, x0, y0, x1, y1, r) {
 }
 // a panel in x,y with rounded holes, extruded towards +z
 const panels = new Map();
-export function panelGeo(...a) { const k = JSON.stringify(a); let g = panels.get(k); if (!g) panels.set(k, g = cutPanel(...a)); return g; }
+export function panelGeo(...a) { const k = JSON.stringify(a) + detail.low; let g = panels.get(k); if (!g) panels.set(k, g = cutPanel(...a)); return g; }
 function cutPanel(x0, y0, x1, y1, r, holes, depth) {
   const s = roundRect(new THREE.Shape(), x0, y0, x1, y1, r);
   for (const h of holes) s.holes.push(roundRect(new THREE.Path(), ...h));
+  if (detail.low) return crease(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 3 }));
   const e = Math.min(0.014, depth / 3); return crease(new THREE.ExtrudeGeometry(s, { depth: depth - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, e));
 }
+// a group that costs nothing while it is hidden: its children are only worked out again when somebody can see them
+export class Stage extends THREE.Group { updateMatrixWorld(force) { if (this.visible) super.updateMatrixWorld(force); else this.matrixWorldNeedsUpdate = true; } }
+// for a thing that never moves inside its group: works out its place once
+export const still = (o) => { o.updateMatrix(); o.matrixAutoUpdate = false; return o; };
 const inks = new Map(), _f = new THREE.Matrix4(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _nm = new THREE.Matrix3(), _c = new THREE.Color(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
 export const mat = (x, y, z, ry = 0, rx = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), _one);
 
+// The big buffers models are built in go round and round: when one model is finished the next one gets its memory, which is much faster than fresh memory
+const spare = new Map(), take = (n) => spare.get(n)?.pop() ?? new ArrayBuffer(n), give = (b) => { if (b.byteLength < 65536) return; let l = spare.get(b.byteLength); if (!l) spare.set(b.byteLength, l = []); l.push(b); };
+setTimeout(() => spare.clear(), 15000);
+// A list of numbers that can grow. view is a typed array of what is in it now: read it, change it, or push more onto the end
+class Row {
+  constructor(Kind) { this.d = new Kind(128); this.n = 0; this.v = null; this.push = (...l) => { const d = this.room(l.length); let n = this.n; for (const x of l) d[n++] = x; return this.n = n; }; }
+  room(k) { const l = this.n + k, d = this.d; if (l > d.length) { let c = d.length * 2; while (c < l) c *= 2; const e = new d.constructor(take(c * 4)); e.set(this.n < d.length ? d.subarray(0, this.n) : d); give(d.buffer); this.d = e; this.v = null; } return this.d; }
+  get view() { if (!this.v || this.v.length !== this.n) { this.v = this.d.subarray(0, this.n); this.v.push = this.push; } return this.v; }
+  free() { give(this.d.buffer); this.d = this.v = null; }
+}
+const tubes = new Map(), tube = (r1, r0, h, seg) => { const k = r1 + ',' + r0 + ',' + h + ',' + seg; let g = tubes.get(k); if (!g) tubes.set(k, g = new THREE.CylinderGeometry(r1, r0, h, seg)); return g; };
+const _p = new THREE.Vector3(), _place = new THREE.Matrix4(), place = (x, y, z, ry, rx, rz) => _place.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _one);
 export class Model {
-  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.i = []; this.base = null; this.baseS = 0; this.glow = false; this.coarse = 0; }
+  constructor() { this.P = new Row(Float32Array); this.N = new Row(Float32Array); this.K = new Row(Float32Array); this.A = new Row(Float32Array); this.I = new Row(Uint32Array); this.base = null; this.baseS = 0; this.glow = false; this.coarse = 0; }
+  // places, normals, colours, [metres along the track, height] and triangles, for whoever draws their own. Ask again after adding anything
+  get p() { return this.P.view; } get n() { return this.N.view; } get c() { return this.K.view; } get a() { return this.A.view; } get i() { return this.I.view; }
+  get count() { return this.P.n / 3; }
   in(base, s = 0) { this.base = base; this.baseS = s; return this; }
   add(g, color, m, gain = 1) {
-    const P = g.attributes.position.array, N = g.attributes.normal.array, count = P.length / 3, o = this.p.length / 3, { p, n, c, a, baseS, glow } = this; let k0 = inks.get(color); if (!k0) { _c.set(color); inks.set(color, k0 = [_c.r, _c.g, _c.b]); } const cr = k0[0] * gain, cg = k0[1] * gain, cb = k0[2] * gain;
+    const from = g.attributes.position.array, face = g.attributes.normal.array, count = from.length / 3, { baseS, glow } = this; let k0 = inks.get(color); if (!k0) { _c.set(color); inks.set(color, k0 = [_c.r, _c.g, _c.b]); } const cr = k0[0] * gain, cg = k0[1] * gain, cb = k0[2] * gain;
     _m.identity(); if (m) _m.copy(m); const L = _m.elements, W = (this.base ? _f.multiplyMatrices(this.base, _m) : _f.copy(_m)).elements, Q = _nm.getNormalMatrix(_f).elements;
-    for (let k = 0; k < count; k++) {
-      const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2], u = N[k * 3], v = N[k * 3 + 1], w = N[k * 3 + 2];
-      a.push(baseS + L[0] * x + L[4] * y + L[8] * z + L[12], glow ? -99 : L[1] * x + L[5] * y + L[9] * z + L[13]);
-      p.push(W[0] * x + W[4] * y + W[8] * z + W[12], W[1] * x + W[5] * y + W[9] * z + W[13], W[2] * x + W[6] * y + W[10] * z + W[14]);
-      const X = Q[0] * u + Q[3] * v + Q[6] * w, Y = Q[1] * u + Q[4] * v + Q[7] * w, Z = Q[2] * u + Q[5] * v + Q[8] * w, l = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); n.push(X * l, Y * l, Z * l); c.push(cr, cg, cb);
+    const p = this.P.room(count * 3), n = this.N.room(count * 3), c = this.K.room(count * 3), a = this.A.room(count * 2), l0 = L[0], l1 = L[1], l4 = L[4], l5 = L[5], l8 = L[8], l9 = L[9], l12 = baseS + L[12], l13 = L[13], w0 = W[0], w1 = W[1], w2 = W[2], w4 = W[4], w5 = W[5], w6 = W[6], w8 = W[8], w9 = W[9], w10 = W[10], w12 = W[12], w13 = W[13], w14 = W[14], q0 = Q[0], q1 = Q[1], q2 = Q[2], q3 = Q[3], q4 = Q[4], q5 = Q[5], q6 = Q[6], q7 = Q[7], q8 = Q[8];
+    const o = this.P.n / 3; let t = this.P.n, e = this.A.n;
+    for (let k = 0, end = count * 3; k < end; k += 3, t += 3, e += 2) {
+      const x = from[k], y = from[k + 1], z = from[k + 2], u = face[k], v = face[k + 1], w = face[k + 2];
+      a[e] = l0 * x + l4 * y + l8 * z + l12; a[e + 1] = glow ? -99 : l1 * x + l5 * y + l9 * z + l13;
+      p[t] = w0 * x + w4 * y + w8 * z + w12; p[t + 1] = w1 * x + w5 * y + w9 * z + w13; p[t + 2] = w2 * x + w6 * y + w10 * z + w14;
+      const X = q0 * u + q3 * v + q6 * w, Y = q1 * u + q4 * v + q7 * w, Z = q2 * u + q5 * v + q8 * w, l = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); n[t] = X * l; n[t + 1] = Y * l; n[t + 2] = Z * l; c[t] = cr; c[t + 1] = cg; c[t + 2] = cb;
     }
-    if (g.index) for (const k of g.index.array) this.i.push(o + k); else for (let k = 0; k < count; k++) this.i.push(o + k);
+    this.P.n = this.N.n = this.K.n = t; this.A.n = e;
+    const f = g.index?.array, l = f ? f.length : count, i = this.I.room(l); let j = this.I.n; if (f) for (let k = 0; k < l; k++) i[j++] = o + f[k]; else for (let k = 0; k < l; k++) i[j++] = o + k; this.I.n = j;
     return this;
   }
   // centred in x and z, standing on y
-  box(w, h, d, color, x = 0, y = 0, z = 0, b = 0.08, ry = 0, rx = 0, rz = 0) { return this.add(b < (this.coarse || 0.045) || (this.coarse && Math.max(w, h, d) < 0.7) ? hardBox(w, h, d) : softBox(w, h, d, b, this.coarse ? (b >= 0.8 ? 2 : 1) : undefined), color, mat(x, y + h / 2, z, ry, rx, rz)); }
+  box(w, h, d, color, x = 0, y = 0, z = 0, b = 0.08, ry = 0, rx = 0, rz = 0) { return this.add(b < (this.coarse || 0.045) || (this.coarse && Math.max(w, h, d) < 0.7) ? hardBox(w, h, d) : softBox(w, h, d, b, this.coarse ? (b >= 0.8 ? 2 : 1) : undefined), color, place(x, y + h / 2, z, ry, rx, rz)); }
   lamp(...a) { this.glow = true; this.box(...a); this.glow = false; return this; }
-  cyl(r0, r1, h, color, x, y, z, seg = 24, rx = 0, rz = 0) { return this.add(new THREE.CylinderGeometry(r1, r0, h, seg), color, mat(x, y + h / 2, z, 0, rx, rz)); }
+  cyl(r0, r1, h, color, x, y, z, seg = 24, rx = 0, rz = 0) { return this.add(tube(r1, r0, h, seg), color, place(x, y + h / 2, z, 0, rx, rz)); }
   // profile is [[lateral, up], ...] or a function of s. Left to right makes a floor, upwards on the right makes an inward wall.
   sweep(s0, s1, step, profile, colors) {
-    const n = Math.max(1, Math.round((s1 - s0) / step)), f = typeof profile === 'function' ? profile : () => profile, col = Array.isArray(colors) ? colors : null;
+    const n = Math.max(1, Math.round((s1 - s0) / step)), f = typeof profile === 'function' ? profile : () => profile, col = Array.isArray(colors) ? colors : null; let ha = at(s0), hb = {};
     for (let k = 0; k < n; k++) {
-      const a = s0 + (s1 - s0) * k / n, b = s0 + (s1 - s0) * (k + 1) / n, A = f(a), B = f(b), ha = at(a), hb = at(b);
-      for (let e = 0; e < A.length - 1; e++) {
-        const o = this.p.length / 3; _c.set(col ? col[e % col.length] : colors);
+      const a = s0 + (s1 - s0) * k / n, b = s0 + (s1 - s0) * (k + 1) / n, A = f(a), B = f(b); at(b, hb);
+      const edges = A.length - 1, p = this.P.room(edges * 12), m = this.N.room(edges * 12), c = this.K.room(edges * 12), x = this.A.room(edges * 8), i = this.I.room(edges * 6);
+      for (let e = 0; e < edges; e++) {
+        const o = this.P.n / 3; _c.set(col ? col[e % col.length] : colors);
         const dl = A[e + 1][0] - A[e][0], du = A[e + 1][1] - A[e][1], len = Math.hypot(dl, du) || 1;
-        for (const [s, q, h] of [[a, A[e], ha], [a, A[e + 1], ha], [b, B[e + 1], hb], [b, B[e], hb]]) {
-          point(s, q[0], q[1], _v); this.p.push(_v.x, _v.y, _v.z); this.n.push(du / len * h.hz, dl / len, -du / len * h.hx); this.c.push(_c.r, _c.g, _c.b); this.a.push(s, q[1]);
+        for (let q = 0; q < 4; q++) {
+          const near = q < 2, h = near ? ha : hb, [l, u] = (near ? A : B)[q === 1 || q === 2 ? e + 1 : e], t = this.P.n, r = this.A.n; this.P.n = this.N.n = this.K.n = t + 3; this.A.n = r + 2;
+          p[t] = h.x - h.hz * l; p[t + 1] = h.y + u; p[t + 2] = h.z + h.hx * l; m[t] = du / len * h.hz; m[t + 1] = dl / len; m[t + 2] = -du / len * h.hx; c[t] = _c.r; c[t + 1] = _c.g; c[t + 2] = _c.b; x[r] = near ? a : b; x[r + 1] = u;
         }
-        this.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        const j = this.I.n; i[j] = i[j + 3] = o; i[j + 1] = o + 1; i[j + 2] = i[j + 4] = o + 2; i[j + 5] = o + 3; this.I.n = j + 6;
       }
+      [ha, hb] = [hb, ha];
     }
     return this;
   }
+  // A model can be made into a mesh once. After that it is empty, and adding to it is an error
+  free() { for (const r of [this.P, this.N, this.K, this.A, this.I]) r.free(); }
   geo() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aux', new THREE.Float32BufferAttribute(this.a, 2)); g.setIndex(this.i); g.computeBoundingSphere(); return g;
+    const g = new THREE.BufferGeometry(), own = (r) => r.d.slice(0, r.n), put = (name, r, w) => g.setAttribute(name, new THREE.BufferAttribute(own(r), w));
+    put('position', this.P, 3); put('normal', this.N, 3); put('color', this.K, 3); put('aux', this.A, 2); g.setIndex(new THREE.BufferAttribute(this.count < 65536 ? new Uint16Array(this.i) : own(this.I), 1)); g.computeBoundingSphere(); this.free(); return g;
   }
-  // split into square tiles so the camera and the sun can each skip what they cannot see
-  tiles(material, size, cast) {
-    const { p, n, c, a, i } = this, cells = new Map(), stamp = new Int32Array(p.length / 3).fill(-1), local = new Int32Array(p.length / 3), out = new THREE.Group();
-    for (let t = 0; t < i.length; t += 3) { const v = i[t] * 3, k = Math.floor(p[v] / size) * 4096 + Math.floor(p[v + 2] / size); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(t); }
-    let id = 0; for (const list of cells.values()) { const order = [], I = new Uint32Array(list.length * 3); let q = 0; for (const t of list) for (let j = 0; j < 3; j++) { const v = i[t + j]; if (stamp[v] !== id) { stamp[v] = id; local[v] = order.length; order.push(v); } I[q++] = local[v]; } id++;
-      const g = new THREE.BufferGeometry(); for (const [name, src, w] of [['position', p, 3], ['normal', n, 3], ['color', c, 3], ['aux', a, 2]]) { const d = new Float32Array(order.length * w); for (let k = 0; k < order.length; k++) for (let e = 0; e < w; e++) d[k * w + e] = src[order[k] * w + e]; g.setAttribute(name, new THREE.BufferAttribute(d, w)); } g.setIndex(new THREE.BufferAttribute(order.length < 65536 ? new Uint16Array(I) : I, 1)); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, material); m.castShadow = cast; m.receiveShadow = true; out.add(m); } return out;
-  }
+  tiles(material, size, cast) { return tile([this], material, size, cast); }
   mesh(material, cast = true, receive = true) { const m = new THREE.Mesh(this.geo(), material); m.castShadow = cast; m.receiveShadow = receive; return m; }
 }
+// Models that share a material, cut up into square tiles, so the camera and the sun can each skip what they cannot see. Everything on one square is drawn in one go
+export function tile(models, material, size, cast) {
+  const cells = new Map(), out = new THREE.Group(); let most = 0;
+  models.forEach((M, k) => { const { p, i } = M; most = Math.max(most, M.count); for (let t = 0; t < i.length; t += 3) { const v = i[t] * 3, key = Math.floor(p[v] / size) * 4096 + Math.floor(p[v + 2] / size); let c = cells.get(key); if (!c) cells.set(key, c = models.map(() => null)); (c[k] ??= new Row(Uint32Array)).room(1)[c[k].n++] = t; } });
+  const stamp = models.map((M) => new Int32Array(M.count).fill(-1)), local = new Uint32Array(most); let id = 0;
+  for (const cell of cells.values()) {
+    const parts = [], total = cell.reduce((q, l) => q + (l ? l.n : 0), 0), I = new Uint32Array(total * 3); let q = 0, n = 0;
+    cell.forEach((list, k) => { if (!list) return; const i = models[k].i, seen = stamp[k], order = new Row(Uint32Array), from = n, tris = list.d; for (let e = 0; e < list.n; e++) for (let j = 0; j < 3; j++) { const v = i[tris[e] + j]; if (seen[v] !== id) { seen[v] = id; local[v] = n++; order.room(1)[order.n++] = v; } I[q++] = local[v]; } parts.push([models[k], order, from]); }); id++;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), K = new Float32Array(n * 3), A = new Float32Array(n * 2);
+    for (const [M, order, from] of parts) { const { p, n: m, c, a } = M, d = order.d; for (let k = 0, o = from * 3, e = from * 2; k < order.n; k++, o += 3, e += 2) { const v = d[k] * 3, w = d[k] * 2; P[o] = p[v]; P[o + 1] = p[v + 1]; P[o + 2] = p[v + 2]; N[o] = m[v]; N[o + 1] = m[v + 1]; N[o + 2] = m[v + 2]; K[o] = c[v]; K[o + 1] = c[v + 1]; K[o + 2] = c[v + 2]; A[e] = a[w]; A[e + 1] = a[w + 1]; } order.free(); }
+    for (const l of cell) l?.free(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(K, 3)); g.setAttribute('aux', new THREE.BufferAttribute(A, 2)); g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(I) : I, 1)); g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, material); mesh.castShadow = cast; mesh.receiveShadow = true; out.add(mesh);
+  }
+  for (const M of models) M.free(); return out;
+}
+// For hanging things up. Say once where the station is (F) and which group it belongs to, and then hang(thing, x, y, z, turned)
+export const hanger = (g, F = null) => (q, ...a) => { q.applyMatrix4(mat(...a)); if (F) q.applyMatrix4(F); g.add(q); return q; };
+// the two ways to paint a sign: basic shines by itself and is for under the ground, matte is lit by the sun
+export const basic = (map) => new THREE.MeshBasicMaterial({ map }), matte = (map) => new THREE.MeshLambertMaterial({ map });
 // text on a plane, drawn at 'res' pixels per metre
 export function sign(w, h, draw, material, res = 160) {
   const cv = document.createElement('canvas'); cv.width = Math.round(w * res); cv.height = Math.round(h * res);

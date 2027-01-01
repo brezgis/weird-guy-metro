@@ -1,0 +1,51 @@
+// Mole End, above ground: a green with a tree, a few front doors in the hills, and somebody very large who came up to see what all the trains are about.
+// x and z are measured from the door of the station, z away from it.
+import * as THREE from 'three';
+import { C, mat, rng, sign, text } from './kit.js';
+import { CAST, stranger } from './people.js';
+import { local } from './south.js';
+const Q = Math.PI / 2, PINK = '#f58797', PAW = '#ff9fb0', COCOA = '#7a4636', CREAM = '#fff3e4', PATH = '#f3e6cf', SOIL = '#8a5a44', FUR = '#574f7c';
+export function molehill({ g, m, movers, moving, e, hang, lambert }) {
+  const r = rng(270), at = (x, z, ry = 0) => m.in(e.m.clone().multiply(mat(x, 0, z, ry))), toGreen = (x, z) => Math.atan2(1 - x, 15 - z);
+  const ball = (q, R, c, x, y, z, sy = 1, sx = 1, sz = 1) => q.add(new THREE.SphereGeometry(R, 26, 16), c, mat(x, y, z).scale(new THREE.Vector3(sx, sy, sz)));
+  const soil = (q, x, z, s) => { for (let k = 0; k < 7; k++) { const a = k * 0.9; q.box(0.62 * s, 0.36 * s, 0.6 * s, k % 2 ? SOIL : '#a06a4e', x + Math.cos(a) * 0.55 * s, -0.04, z + Math.sin(a) * 0.55 * s, 0.14 * s, a); } q.box(0.95 * s, 0.5 * s, 0.95 * s, '#a06a4e', x, -0.05, z, 0.2 * s); };
+
+  // the way from the station to the green, and round the tree
+  at(0, 0); for (let k = 0; k < 7; k++) m.box(2.5 + (k % 2) * 0.3, 0.09, 0.98, PATH, Math.sin(k * 0.5) * 0.16, -0.02, 3.6 + k * 1.05, 0.03); for (let k = 0; k < 26; k++) { const a = k / 26 * 2 * Math.PI; m.box(1.35, 0.09, 1.0, PATH, 1 + Math.cos(a) * 4.4, -0.02, 15 + Math.sin(a) * 4.4, 0.03, Q - a); }
+  const lane = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(d / 1.15), a = Math.atan2(x1 - x0, z1 - z0); for (let k = 0; k < n; k++) m.box(1.1, 0.09, 0.85, PATH, x0 + (x1 - x0) * (k + 0.5) / n, -0.02, z0 + (z1 - z0) * (k + 0.5) / n, 0.03, a + (k % 2 ? 0.08 : -0.08)); };
+
+  // front doors
+  const HOMES = [[17, 5.5, 4.0, C.teal], [32, 11, 4.6, C.sun], [31, 30, 4.8, C.tomato], [-1.5, 41, 4.2, C.blue]];
+  HOMES.forEach(([x, z, R, c], i) => { const a = toGreen(x, z), dx = Math.sin(a), dz = Math.cos(a); at(0, 0); lane(1 + (x - 1) * 5.4 / Math.hypot(x - 1, z - 15), 15 + (z - 15) * 5.4 / Math.hypot(x - 1, z - 15), x + dx * (R + 0.7), z + dz * (R + 0.7)); at(x, z, a);
+    ball(m, R, '#7cc862', 0, -0.1, 0, 0.78); ball(m, R * 0.62, '#8fd673', -R * 0.42, -0.1, -R * 0.3, 0.9); m.cyl(1.62, 1.62, 2.0, COCOA, 0, 0.38, R - 0.75, 36, Q); m.cyl(1.4, 1.4, 0.1, CREAM, 0, 1.33, R + 0.27, 36, Q); m.cyl(1.16, 1.16, 0.12, c, 0, 1.32, R + 0.34, 36, Q); m.cyl(0.3, 0.3, 0.1, '#ffe08a', 0, 1.75, R + 0.4, 22, Q); m.box(0.16, 0.16, 0.14, i === 1 ? C.tomato : C.sun, 0.75, 1.2, R + 0.45, 0.06); m.box(1.9, 0.08, 0.9, i % 2 ? C.pink : C.mint, 0, 0.0, R + 0.95, 0.02);
+    for (const s of [-1, 1]) { const b = s * 0.62, X = Math.sin(b) * R * 0.9, Z = Math.cos(b) * R * 0.9; m.add(new THREE.CylinderGeometry(0.66, 0.66, 0.7, 28), COCOA, mat(X, 1.55, Z, b, Q)); m.add(new THREE.CylinderGeometry(0.52, 0.52, 0.76, 28), '#ffe08a', mat(X, 1.55, Z, b, Q)); m.box(0.07, 1.0, 0.8, COCOA, X, 1.05, Z, 0.01, b); m.box(1.0, 0.07, 0.8, COCOA, X, 1.52, Z, 0.01, b); }
+    m.cyl(0.34, 0.3, 1.5, COCOA, R * 0.3, R * 0.62, -R * 0.2, 16); m.cyl(0.42, 0.42, 0.18, CREAM, R * 0.3, R * 0.62 + 1.45, -R * 0.2, 16); for (let k = 0; k < 9; k++) { const u = r() * 6.28, d = R * r.range(0.45, 0.8), y = 0.78 * Math.sqrt(R * R - d * d) - 0.12; if (Math.sin(u) > 0.4) continue; m.box(0.2, 0.18, 0.2, [C.white, C.pink, C.sun][k % 3], Math.cos(u) * d, y, Math.sin(u) * d, 0.07); }
+    // smoke, when somebody is in
+    if (i % 2 === 0) for (let k = 0; k < 3; k++) { const X = x + Math.cos(a) * R * 0.3 - dx * R * 0.2, Z = z - Math.sin(a) * R * 0.3 - dz * R * 0.2; moving(e, (q) => q.box(0.6, 0.55, 0.6, '#f4f6fb', 0, -0.27, 0, 0.24), (t) => { const u = (t * 0.13 + k / 3) % 1; return [X + u * u * 1.6, R * 0.62 + 1.8 + u * 3.2, Z, u * 2, 0, Math.sin(Math.PI * Math.min(1, u * 1.1)) * (0.6 + u)]; }, false); } });
+
+  // the Great Mole. The earth stays where it is, and the rest of it breathes
+  const GX = 11, GZ = 31, GA = Math.atan2(-GX, -GZ); at(GX, GZ, GA); for (let k = 0; k < 22; k++) { const a = k / 22 * 2 * Math.PI, R = 3.7 + (k % 3) * 0.35; m.box(1.7, 0.9 + (k * 7 % 4) * 0.2, 1.5, k % 2 ? SOIL : '#a06a4e', Math.cos(a) * R, -0.2, Math.sin(a) * R, 0.4, a); } m.cyl(3.7, 3.3, 0.7, '#6d4434', 0, -0.05, 0, 30);
+  for (const s of [-1, 1]) { m.box(1.5, 0.75, 1.5, PAW, s * 2.5, 0.35, 3.9, 0.34, s * 0.2); for (let k = 0; k < 4; k++) { m.box(0.34, 0.42, 0.7, PAW, s * 2.5 - 0.56 + k * 0.37, 0.3, 4.75, 0.15); m.box(0.2, 0.16, 0.46, CREAM, s * 2.5 - 0.56 + k * 0.37, 0.32, 5.2, 0.06); } }
+  moving(e, (q) => {
+    q.box(5.6, 5.2, 5.2, FUR, 0, -0.4, 0, 2.1); q.box(3.2, 2.5, 2.6, FUR, 0, 0.85, 2.3, 1.0); q.box(2.1, 1.6, 1.7, '#6f6697', 0, 1.15, 3.6, 0.7); q.box(1.3, 1.0, 0.9, '#ff8fa3', 0, 1.6, 4.45, 0.4); q.box(0.32, 0.18, 0.12, '#ffd3da', 0.28, 2.28, 4.88, 0.05); q.box(0.9, 0.1, 0.1, C.navy, 0, 1.36, 4.45, 0.04);
+    for (const s of [-1, 1]) { q.box(0.42, 0.62, 0.3, C.navy, s * 1.45, 2.95, 2.5, 0.14); q.box(0.14, 0.17, 0.1, C.white, s * 1.45 + 0.06, 3.3, 2.64, 0.04); q.box(0.6, 0.28, 0.24, '#e0667c', s * 1.95, 2.45, 2.42, 0.1); for (const k of [0, 1]) q.box(1.3, 0.045, 0.045, CREAM, s * 1.6, 1.75 + k * 0.32, 3.9, 0.01, s * 0.3, 0, s * (k ? 0.16 : -0.06)); }
+    // the same flowered coat as on the wall downstairs
+    const P = new THREE.Vector3(), N = new THREE.Vector3(), M = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), quat = new THREE.Quaternion(); [[0, 1.15, 0.72, C.orange, CREAM], [0.75, 0.75, 0.6, '#ff8fa3', C.sun], [2.4, 0.8, 0.62, C.sun, C.tomato], [3.6, 0.75, 0.6, '#7fd0c4', C.sun], [4.9, 0.8, 0.64, '#ff8fa3', CREAM], [5.7, 0.5, 0.5, C.sun, C.tomato], [3.0, 0.25, 0.55, C.orange, CREAM], [4.3, 0.25, 0.55, '#7fd0c4', C.sun], [0.1, 0.5, 0.45, '#7fd0c4', C.sun]].forEach(([a, b, R, c, c2]) => {
+      N.set(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)); const u = 1 / (Math.abs(N.x / 2.8) ** 3.2 + Math.abs(N.y / 2.6) ** 3.2 + Math.abs(N.z / 2.6) ** 3.2) ** (1 / 3.2); if (N.z > 0.5 && N.y < 0.75) return; P.copy(N).multiplyScalar(u * 0.985); P.y += 2.2; quat.setFromUnitVectors(up, N); M.compose(P, quat, new THREE.Vector3(1, 1, 1));
+      for (let k = 0; k < 8; k++) { const v = k / 8 * 2 * Math.PI; q.add(new THREE.SphereGeometry(R * 0.36, 12, 8), c, M.clone().multiply(mat(Math.cos(v) * R * 0.66, 0, Math.sin(v) * R * 0.66)).scale(new THREE.Vector3(1, 0.4, 1))); } q.add(new THREE.SphereGeometry(R * 0.38, 14, 8), c2, M.clone().scale(new THREE.Vector3(1, 0.7, 1))); });
+  }, (t) => { const look = Math.sin(t * 0.21), up = Math.sin(t * 0.9) * 0.09; return [GX, -0.15 + up, GZ, GA + look * 0.16, -0.05 + Math.sin(t * 0.33) * 0.05]; });
+
+  // smaller hills. Some of them have somebody in them
+  at(0, 0); const HILLS = [[8.5, 20.5, 1], [-3.5, 21, 0.8], [20, 17, 1.1], [23.5, 24, 0.9], [4, 27.5, 0.85], [19.5, 40, 1], [9, 6.5, 0.8], [25, 3.5, 0.9], [2.5, 35, 0.7], [38, 21, 1]]; HILLS.forEach(([x, z, s]) => soil(m, x, z, s));
+  HILLS.filter((_, k) => k % 3 === 0).forEach(([x, z], k) => moving(e, (q) => { q.box(0.52, 0.8, 0.5, '#5d5468', 0, -0.55, 0, 0.2); q.box(0.28, 0.2, 0.26, '#7d6f7e', 0, -0.12, 0.3, 0.08); q.box(0.17, 0.14, 0.14, PAW, 0, -0.06, 0.45, 0.05); for (const s of [-1, 1]) { q.box(0.06, 0.1, 0.05, C.navy, s * 0.13, 0.06, 0.25, 0.02); q.box(0.16, 0.12, 0.2, PAW, s * 0.3, -0.42, 0.26, 0.05); } }, (t) => { const u = Math.max(0, Math.min(1, Math.sin(t * 0.37 + k * 2.1) * 3 + 0.6)); return [x, 0.05 + u * 0.75, z, toGreen(x, z) + Math.sin(t * 0.8 + k) * 0.5, 0, u > 0.02 ? 1 : 0]; }));
+
+  // vegetables, washing, lamps, seats and a word of advice
+  at(39, 26, -0.25); for (let k = 0; k < 3; k++) { m.box(1.0, 0.24, 6, SOIL, k * 1.7, 0, 0, 0.08); for (let j = 0; j < 6; j++) { const z = -2.5 + j; m.box(0.34, 0.3, 0.34, [C.orange, '#d8416f', CREAM][k], k * 1.7, 0.12, z, 0.12); for (const a of [-0.3, 0, 0.3]) m.box(0.08, 0.46, 0.1, '#5fae4a', k * 1.7 + a * 0.3, 0.34, z, 0.03, 0, 0, -a); } }
+  at(21, 9.6, 0.5); for (const x of [-2.6, 2.6]) m.box(0.14, 2.3, 0.14, COCOA, x, 0, 0, 0.03); m.box(5.2, 0.04, 0.04, CREAM, 0, 2.2, 0, 0.01); [[C.teal, 0.8], [CREAM, 0.5], [C.tomato, 0.7], ['#ff8fa3', 0.55], [C.sun, 0.8]].forEach(([c, w], k) => { m.box(w, 0.95 - (k % 2) * 0.25, 0.05, c, -2 + k, 1.25 + (k % 2) * 0.25, 0, 0.02); });
+  at(0, 0); for (const [x, z] of [[-4.2, 11.5], [6.4, 11.5], [-3.2, 27], [15.5, 22.5], [26, 18]]) { m.box(0.34, 0.2, 0.34, C.navy, x, 0, z, 0.03); m.box(0.15, 3, 0.15, C.navy, x, 0, z, 0.03); m.lamp(0.5, 0.5, 0.5, '#fff2b8', x, 3, z, 0.03); m.box(0.62, 0.1, 0.62, COCOA, x, 3.5, z, 0.03); }
+  for (const a of [2.3, 0.85, -0.9]) { at(1 + Math.cos(a) * 2.5, 15 + Math.sin(a) * 2.5, Q - a); m.box(2, 0.14, 0.6, C.sun, 0, 0.42, 0, 0.05); m.box(2, 0.45, 0.12, C.sun, 0, 0.68, -0.28, 0.05); for (const s of [-0.75, 0.75]) m.box(0.14, 0.44, 0.5, C.navy, s, 0, 0, 0.03); }
+  at(-3.6, 6.4, 0.35); for (const s of [-1.1, 1.1]) m.box(0.14, 2.1, 0.14, COCOA, s, 0, 0, 0.03); m.box(2.8, 1.15, 0.14, CREAM, 0, 1.15, 0, 0.05); hang(sign(2.6, 0.95, (q, w, h) => { q.fillStyle = PINK; q.fillRect(0, 0, w, h); text(q, 'Mole End', w / 2, h * 0.36, 0.36, C.white); text(q, 'The top part. Mind the holes.', w / 2, h * 0.75, 0.15, C.white, { weight: 600, max: w * 0.92 }); }, lambert, 200), e.m.clone().multiply(mat(-3.6, 0, 6.4, 0.35)).multiply(mat(0, 1.725, 0.075))); m.in(null);
+
+  // the neighbours, and one visitor
+  [['mole', 3.4, 8.4, 2.2, 'I came up for some air. There is a lot of it.', true], ['mole', 12.6, 11.2, 2.6, 'My front door is the round one.', true], ['mole', 21.5, 21, -2.6, 'We measured the sky. It does not end either.', true], ['mole', 27.5, 34.5, -2.4, 'The big one? That is Mrs Mole. She does the tunnels.', true], ['rabbit', 6.6, 24.2, 1.05, 'I said hello. She said it back an hour later.', false]].forEach(([id, x, z, a, line, roam], k) => { const [X, Z] = e.at(x, z); local(g, movers, { ...stranger(CAST.find((c) => c.id === id), r), prop: k === 1 ? 'tea' : null, line }, 2700 + k * 3.9, (q, t) => { q.position.set(X, 0.05, Z); q.rotation.y = -a; return { mode: 'stand', roam, dist: 0, act: Math.sin(t * 0.35 + k * 1.7) > 0 ? k === 4 ? 'up' : 'around' : null }; }, 120); });
+}
